@@ -1,0 +1,8 @@
+# Copy the real paths from Violet → 命令台 → AI 任务 → 复制 Codex 配置.
+[mcp_servers.violet]
+command = 'C:\Program Files\Violet\violet.exe'
+args = ["ai-mcp"]
+
+[mcp_servers.violet.env]
+VIOLET_HOME = 'C:\Program Files\Violet\data'
+VIOLET_AI_DOWNLOAD = "1"

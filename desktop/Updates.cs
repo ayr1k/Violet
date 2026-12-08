@@ -73,7 +73,7 @@ partial class Shell {
         var source=f.Field("更新目录 · HTTPS 或本地路径",prefs.UpdateSource??"");
         var automatic=f.Pick("启动时检查",new[]{"关闭","自动检查，安装前确认"});
         automatic.SelectedIndex=prefs.AutoCheck?1:0;
-        f.Hint("当前版本 1.0.0。选择包含 Violet-update.json 的目录。留空关闭检查。仅接受由本项目签名的更新。");
+        f.Hint("当前版本 1.1.0。选择包含 Violet-update.json 的目录。留空关闭检查。仅接受由本项目签名的更新。");
         if(f.ShowDialog()!=true)return;
         prefs.UpdateSource=source.Text.Trim();prefs.AutoCheck=prefs.UpdateSource!=""&&automatic.SelectedIndex==1;
         SavePreferences();CheckUpdates(false);
@@ -86,7 +86,7 @@ partial class Shell {
         try{
             if(!quiet)message.Text="正在检查更新…";
             var r=await Task.Run(()=>ReleaseFeed.Read(source));
-            if(ReleaseFeed.Order(r.version)<=ReleaseFeed.Order("1.0.0")){if(!quiet)message.Text="当前已是最新版本。";return;}
+            if(ReleaseFeed.Order(r.version)<=ReleaseFeed.Order("1.1.0")){if(!quiet)message.Text="当前已是最新版本。";return;}
             if(!IsLoaded||inTray)return;
             if(exiting||exchangeActive||busy||androidBusy||jobBusy){message.Text="发现 "+r.version+"，请先完成当前操作。";return;}
             if(MessageBox.Show(this,"下载并安装 Violet "+r.version+"？安装时将关闭管理器，保留实例和镜像。","Violet",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;

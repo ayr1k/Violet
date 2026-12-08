@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 // Store lock required. A recovery copy must never describe an older generation:
 // it could forget a running VM or refer to a retired system disk.
 impl Store {
-    fn write_atomic(&self, name: &str, bytes: &[u8]) -> Result<()> {
+    pub(super) fn write_atomic(&self, name: &str, bytes: &[u8]) -> Result<()> {
         let tmp = self.root.join(format!("{}.partial", uid()));
         let mut out = File::create_new(&tmp)?;
         let result = (|| -> Result<()> {

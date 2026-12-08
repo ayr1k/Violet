@@ -48,6 +48,7 @@ partial class Shell {
             attach.IsEnabled=!jobBusy;actionsTop.Children.Add(attach);
             actionsTop.Children.Add(Tool("打开输入目录","\uE838",()=>Folder("inbox")));
         }
+        actionsTop.Children.Add(Btn("AI 任务",AiTasks).Space(0,0,8,0));
         actionsTop.Children.Add(Tool("打开接收目录","\uE8B7",()=>Folder("outbox")));
         actionsTop.Children.Add(list.Space(8,0,0,0));
         var head=Heading("命令台",actionsTop);

@@ -310,6 +310,10 @@ fn alpine_boot_normalizes_windows_shell_fragments() {
 pub fn wait(i: &Instance, a: &Value) -> Result<Value> {
     let secs = number(a, "timeout", 90)?;
     ensure!((1..=180).contains(&secs), "timeout: 1..180");
+    wait_with(i, secs, || Ok(()))
+}
+
+pub(crate) fn wait_with(i: &Instance, secs: u64, check: impl Fn() -> Result<()>) -> Result<Value> {
     ensure!(
         i.alpine || android::private(i),
         "requires managed Alpine or persistent Android"
@@ -317,6 +321,7 @@ pub fn wait(i: &Instance, a: &Value) -> Result<Value> {
     ensure!(!i.run.as_ref().is_some_and(|r| r.paused), "instance paused");
     let start = Instant::now();
     loop {
+        check()?;
         match Channel::open(i) {
             Ok(_) => {
                 return Ok(

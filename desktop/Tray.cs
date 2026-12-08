@@ -45,6 +45,7 @@ partial class Shell {
         items.Add("下载任务"+(ActiveDownloads>0?"  ·  "+ActiveDownloads:""),(s,e)=>{
             RestoreManager();if(state!=null&&!exiting){mediaFilter="任务";Go(9);}
         });
+        items.Add("AI 任务",(s,e)=>{RestoreManager();AiTasks();});
         items.Add("设置",(s,e)=>OpenFromTray(null));
         items.Add("-");
         items.Add("关闭全部实例并退出",(s,e)=>QuitManager());

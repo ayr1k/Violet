@@ -1,10 +1,12 @@
 mod agent;
+mod ai;
 mod android;
 mod backup;
 mod boot;
 mod catalog;
 mod checkpoint;
 mod disk;
+pub mod download;
 mod engine;
 mod graphics;
 mod live;
@@ -403,6 +405,9 @@ impl Store {
             return Self::host_probe(&a);
         }
         protocol::validate(op, &a)?;
+        if op.starts_with("ai_") {
+            return ai::call(self, op, &a);
+        }
         let lock = OpenOptions::new()
             .read(true)
             .write(true)
@@ -1096,4 +1101,8 @@ impl Store {
         }
         Ok(reply)
     }
+}
+
+pub fn run_ai_worker(id: &str) -> Result<()> {
+    ai::worker(&Store::local()?, id)
 }

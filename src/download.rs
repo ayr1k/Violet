@@ -2,16 +2,21 @@
 use anyhow::{Context, Result, ensure};
 use reqwest::{StatusCode, blocking::Client, redirect::Policy};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, Read, Write},
     os::windows::io::AsHandle,
+    path::Path,
     time::Duration,
 };
 
 #[derive(Deserialize)]
 struct Item {
     id: String,
+    #[serde(rename = "fileName")]
+    file_name: String,
+    hash: String,
     url: String,
     length: Option<u64>,
     #[serde(rename = "maxBytes")]
@@ -49,13 +54,17 @@ fn item(id: &str) -> Result<Item> {
 }
 
 fn client() -> Result<Client> {
+    client_with_timeout(Duration::from_secs(2 * 60 * 60))
+}
+
+fn client_with_timeout(timeout: Duration) -> Result<Client> {
     Ok(Client::builder()
         .use_rustls_tls()
         .https_only(true)
         .redirect(Policy::limited(7))
         .user_agent(concat!("Violet/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(12))
-        .timeout(Duration::from_secs(2 * 60 * 60))
+        .timeout(timeout)
         .build()?)
 }
 
@@ -86,6 +95,79 @@ pub fn fetch(id: &str) -> Result<()> {
     let entry = item(id)?;
     let mut out = File::from(io::stdout().as_handle().try_clone_to_owned()?);
     transfer(&client()?, &entry, &mut out)
+}
+
+pub(crate) fn alpine_name() -> Result<String> {
+    Ok(item("Alpine")?.file_name)
+}
+
+// Copy and verify the same bytes that will be given to QEMU. The task's private
+// copy does not refer back to the live workspace or to a downloaded URL.
+pub(crate) fn prepare_alpine(
+    source: &Path,
+    dest: &Path,
+    online: bool,
+    check: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let media = item("Alpine")?;
+    let mut input: Box<dyn Read> = match fs::symlink_metadata(source) {
+        Ok(meta) => {
+            ensure!(meta.is_file() && !meta.is_symlink(), "invalid Alpine ISO");
+            media.check_size(meta.len())?;
+            Box::new(File::open(source)?)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            ensure!(
+                online,
+                "prepare the catalog Alpine ISO in Violet's Image Center, or enable network preparation for this connection"
+            );
+            let response = client_with_timeout(Duration::from_secs(180))?
+                .get(&media.url)
+                .send()
+                .context("Alpine download failed. Import the catalog ISO in Violet's Image Center to run offline")?;
+            ensure!(
+                response.status() == StatusCode::OK,
+                "Alpine download returned {}",
+                response.status()
+            );
+            Box::new(response)
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let temp = dest.with_extension("partial");
+    let mut output = File::create_new(&temp)?;
+    let result = (|| -> Result<()> {
+        let max = media.limit()?;
+        let mut digest = Sha256::new();
+        let mut total = 0;
+        let mut buf = [0; 65536];
+        loop {
+            check()?;
+            let n = input.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            ensure!(total <= max, "Alpine ISO exceeds its catalog size");
+            digest.update(&buf[..n]);
+            output.write_all(&buf[..n])?;
+        }
+        media.check_size(total)?;
+        let hash: String = digest
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        ensure!(hash == media.hash, "Alpine ISO SHA-256 mismatch");
+        output.sync_all()?;
+        drop(output);
+        fs::rename(&temp, dest)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
 }
 
 #[cfg(test)]

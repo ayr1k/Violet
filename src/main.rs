@@ -1,4 +1,3 @@
-mod download;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use violet::{Store, protocol};
@@ -30,7 +29,7 @@ fn run() -> Result<()> {
     let op = args.next().unwrap_or_else(|| "help".into());
     if matches!(op.as_str(), "help" | "--help" | "-h") {
         println!(
-            "Violet {} | violet <tool> [--field value ...] | violet mcp\nUse --json-stdin for a single JSON object. All results are JSON.",
+            "Violet {} | violet <tool> [--field value ...] | violet mcp | violet ai-mcp\nUse --json-stdin for a single JSON object. All results are JSON.",
             env!("CARGO_PKG_VERSION")
         );
         for t in protocol::tools() {
@@ -49,7 +48,12 @@ fn run() -> Result<()> {
     if op == "fetch-media" {
         let id = args.next().context("fetch-media <catalog id>")?;
         ensure!(args.next().is_none(), "one catalog id expected");
-        return download::fetch(&id);
+        return violet::download::fetch(&id);
+    }
+    if op == "ai-worker" {
+        let id = args.next().context("missing task ID")?;
+        ensure!(args.next().is_none(), "one task ID expected");
+        return violet::run_ai_worker(&id);
     }
     if op == "watch-boot" {
         let name = args.next().context("missing name")?;
@@ -67,6 +71,9 @@ fn run() -> Result<()> {
     }
     if op == "mcp" {
         return protocol::serve(&Store::local()?);
+    }
+    if op == "ai-mcp" {
+        return protocol::serve_ai(&Store::local()?);
     }
     let mut data = json!({});
     while let Some(k) = args.next() {
@@ -109,6 +116,8 @@ fn run() -> Result<()> {
                 | "data_gib"
                 | "minimum_gib"
                 | "size_gib"
+                | "offset"
+                | "limit"
         ) {
             Value::from(val.parse::<u64>()?)
         } else {

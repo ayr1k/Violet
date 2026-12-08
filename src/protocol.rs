@@ -14,7 +14,7 @@ fn tool(name: &str, desc: &str, fields: &str) -> Value {
         }
         props[k] = match k {
             "cursor" | "index" | "timeout" | "cpu" | "memory_mib" | "installed_gib"
-            | "data_gib" | "minimum_gib" | "size_gib" => {
+            | "data_gib" | "minimum_gib" | "size_gib" | "offset" | "limit" => {
                 json!({"type":"integer","minimum":0})
             }
             "kind" if name == "instance_create" => {
@@ -54,6 +54,36 @@ fn tool(name: &str, desc: &str, fields: &str) -> Value {
 }
 pub fn tools() -> Vec<Value> {
     vec![
+        tool(
+            "ai_capabilities",
+            "Check whether this Windows computer can run private Alpine AI tasks and which networking policy is available.",
+            "",
+        ),
+        tool(
+            "ai_task_submit",
+            "Create a private Alpine VM, boot headless, run optional setup and then a shell command in the VM, collect $VIOLET_OUTPUT and stop the VM. Returns a task ID immediately. Use a unique 32-hex request_id and reuse it for retries. input_file is a filename in Violet inbox; input_base64 is an alternative for small input. Network defaults to offline. Use ai_task_status to follow progress.",
+            "request_id title command setup? input_file? input_base64? artifact_name? cpu? memory_mib? timeout? network?",
+        ),
+        tool(
+            "ai_task_list",
+            "List the most recent background tasks from this Violet workspace.",
+            "",
+        ),
+        tool(
+            "ai_task_status",
+            "Get a background task's phase, log tail, exit code and artifact metadata.",
+            "task_id",
+        ),
+        tool(
+            "ai_task_cancel",
+            "Request cancellation of a background task and shutdown of its private instance. Poll until a terminal result.",
+            "task_id",
+        ),
+        tool(
+            "ai_task_artifact",
+            "Read a verified task artifact in base64 chunks. Use next_offset and the published SHA-256 to reassemble it.",
+            "task_id offset? limit?",
+        ),
         tool(
             "inventory",
             "List local instances, volumes, media and engine readiness.",
@@ -489,6 +519,9 @@ fn fault(id: &Value, code: i32, msg: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":msg}})
 }
 pub fn request(store: &Store, v: Value) -> Option<Value> {
+    request_with_mode(store, v, false)
+}
+fn request_with_mode(store: &Store, v: Value, ai: bool) -> Option<Value> {
     let id = &v["id"];
     if v["jsonrpc"] != "2.0"
         || !v["method"].is_string()
@@ -505,16 +538,16 @@ pub fn request(store: &Store, v: Value) -> Option<Value> {
                 .as_str()
                 .filter(|s| supported.contains(s))
                 .unwrap_or(supported[0]);
-            json!({"protocolVersion":version,"serverInfo":{"name":"violet","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{}}})
+            json!({"protocolVersion":version,"serverInfo":{"name":if ai {"violet-ai"} else {"violet"},"version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{}}})
         }
         "ping" => json!({}),
         "tools/list" => {
-            json!({"tools":tools().into_iter().filter(|t|allowed(t["name"].as_str().unwrap())).collect::<Vec<_>>()})
+            json!({"tools":tools().into_iter().filter(|t|allowed_in(t["name"].as_str().unwrap(),ai)).collect::<Vec<_>>()})
         }
         "tools/call" => {
             let Some(op) = p["name"]
                 .as_str()
-                .filter(|s| allowed(s) && tools().iter().any(|t| t["name"] == *s))
+                .filter(|s| allowed_in(s, ai) && tools().iter().any(|t| t["name"] == *s))
             else {
                 return Some(fault(id, -32602, "Unknown or disabled tool"));
             };
@@ -544,7 +577,48 @@ pub fn request(store: &Store, v: Value) -> Option<Value> {
     };
     Some(json!({"jsonrpc":"2.0","id":id,"result":r}))
 }
+fn allowed_in(op: &str, ai: bool) -> bool {
+    if ai {
+        op.starts_with("ai_")
+    } else {
+        !op.starts_with("ai_") && allowed(op)
+    }
+}
 pub fn serve(store: &Store) -> Result<()> {
+    serve_with_mode(store, false)
+}
+pub fn serve_ai(store: &Store) -> Result<()> {
+    serve_with_mode(store, true)
+}
+
+#[test]
+fn ai_endpoint_is_separate_from_instance_management() {
+    let ai: Vec<_> = tools()
+        .into_iter()
+        .filter_map(|tool| {
+            tool["name"]
+                .as_str()
+                .filter(|name| allowed_in(name, true))
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(ai.len(), 6);
+    assert!(
+        ai.iter()
+            .all(|name| name.starts_with("ai_") && !allowed_in(name, false))
+    );
+    for name in [
+        "inventory",
+        "instance_create",
+        "instance_stop",
+        "guest_exec",
+        "guest_pull",
+    ] {
+        assert!(!allowed_in(name, true));
+    }
+}
+
+fn serve_with_mode(store: &Store, ai: bool) -> Result<()> {
     let mut input = std::io::stdin().lock();
     let mut out = std::io::stdout().lock();
     use std::io::Read;
@@ -555,7 +629,7 @@ pub fn serve(store: &Store) -> Result<()> {
         }
         ensure!(buf.len() <= 1_048_576, "message too long");
         let response = match serde_json::from_slice(&buf) {
-            Ok(v) => request(store, v),
+            Ok(v) => request_with_mode(store, v, ai),
             Err(_) => Some(fault(&Value::Null, -32700, "Parse error")),
         };
         if let Some(v) = response {

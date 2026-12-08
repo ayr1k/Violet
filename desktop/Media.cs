@@ -74,7 +74,7 @@ sealed partial class Media {
         for(int redirect=0;redirect<8;redirect++){
             if(url.Scheme!="https"||url.UserInfo!="")throw new IOException("只允许 HTTPS 下载。");
             var req=(HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent="Violet/1.0.0";req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=20000;
+            req.UserAgent="Violet/1.1.0";req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=20000;
             token.ThrowIfCancellationRequested();
             using(token.Register(req.Abort))
             using(var res=Response(req,token)){

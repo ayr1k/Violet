@@ -12,8 +12,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:AssemblyVersion("1.0.0.4")]
-[assembly:AssemblyInformationalVersion("1.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
+[assembly:AssemblyInformationalVersion("1.1.0")]
 partial class Shell:Window {
     const string Purple="#663BE6", Ink="#201D33", Muted="#706D84", Soft="#F0ECFF", White="#FFFFFF";
     static Brush B(string s){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(s);b.Freeze();return b;}
@@ -301,7 +301,7 @@ partial class Shell:Window {
         try{Process.Start(new ProcessStartInfo(Path.Combine(RootPath,dir)){UseShellExecute=true});}catch(Exception e){Error(e);}
     }
     FrameworkElement Settings(){
-        var v=Col(Heading("设置",T("Violet   1.0.0",14,Muted)));
+        var v=Col(Heading("设置",T("Violet   1.1.0",14,Muted)));
         var close=new ComboBox{ItemsSource=new[]{"最小化到系统托盘","退出 Violet"},SelectedIndex=prefs.ExitOnClose?1:0,Width=202,VerticalAlignment=VerticalAlignment.Center};
         close.SelectionChanged+=(s,e)=>{prefs.ExitOnClose=close.SelectedIndex==1;SavePreferences();};
         v.Children.Add(T("窗口与操作",17,Ink,true).Space(0,0,0,10));

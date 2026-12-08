@@ -1,0 +1,4 @@
+interface:
+  display_name: "Violet"
+  short_description: "调用 Violet 后台任务、虚拟机、安卓操作和文件工具，查看完整能力菜单"
+  default_prompt: "用 $run-violet 打开 Violet 功能菜单，并列出当前会话可用的操作。"

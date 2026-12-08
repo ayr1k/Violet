@@ -1,6 +1,6 @@
 # Violet 使用指南
 
-[返回项目首页](README.md) · [开始使用](#开始使用) · [配置 VioDroid](#配置-viodroid) · [构建和复核](#构建和复核)
+[返回项目首页](README.md) · [开始使用](#开始使用) · [连接 Codex](#连接-codex-与提交-ai-任务) · [配置 VioDroid](#配置-viodroid) · [构建和复核](#构建和复核)
 
 Violet 是一个中文桌面虚拟机管理器。它使用 Rust、WPF、QEMU 和 Windows 虚拟机监控程序平台，支持在多个窗口中运行 Android、Linux，管理磁盘和快照，以及通过 VioDroid 打开独立的 Android 应用窗口。
 
@@ -360,6 +360,40 @@ $b = .\violet.exe backup_create --name android13 | ConvertFrom-Json
 
 ## 命令台与 AI Harness
 
+### 连接 Codex 与提交 AI 任务
+
+在「命令台 → AI 任务」选择「复制 Codex 配置」，将复制的 TOML 段落添加到受信任的本机 Codex MCP 配置，然后重新建立连接。[配置示例](examples/ai-mcp.toml)里的路径需要按安装位置修改。配置指定当前安装的 `violet.exe` 和桌面实际使用的工作区。在聊天里让 Codex 调用 `ai_capabilities` 验证连接。此端点只提供 AI 任务工具，原实例管理端点仍使用 `violet mcp`。
+
+### 安装 run-violet Skill
+
+1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.0/Violet-1.1.0-run-violet-skill.zip)。
+2. 将整个 `run-violet` 目录放进本机 Codex 的个人技能目录。Windows 默认位置为 `%USERPROFILE%\.codex\skills`。保留其中的 `agents` 和 `references`。
+3. 按上节注册 Violet MCP。在 Codex 里输入「`$run-violet`，打开 Violet 功能菜单，列出当前会话可直接调用的操作」。Skill 会按当前连接选择操作，并在执行前核对实例和任务范围。
+
+Skill 随附的[完整工具菜单](skills/run-violet/references/tool-menu.md)包含 6 项 AI 任务操作、22 项默认管理操作、34 项经客体授权开放的操作，以及 16 项本地 CLI 操作。
+
+### 执行 AI 后台任务
+
+在镜像中心准备 QEMU，启用 WHP。使用复制出的配置时，首个任务可从镜像目录取得校验过的 Alpine ISO，缺少时会后台下载目录指定的镜像并校验。若需要完全离线，将 `VIOLET_AI_DOWNLOAD` 设为 `"0"`，并提前导入目录指定的 Alpine ISO。
+
+一次任务分配一台临时托管 Alpine，独立于实例库里的虚拟机。队列同时运行一项，最多接受八项。任务使用 1–4 个虚拟 CPU 和 1–4 GiB 内存，QEMU 无窗口、低优先级执行。配置与执行默认共用 600 秒客户机时间，可设置在 1–3600 秒之间。实例准备与启动另计。
+
+| MCP 工具 | 用途 |
+| --- | --- |
+| `ai_capabilities` | 检查本机 WHP、QEMU、镜像和联网设置 |
+| `ai_task_submit` | 传入 `title`、32 位十六进制 `request_id`、可选 `setup` 和 `command`。同一次任务重试时沿用请求 ID |
+| `ai_task_list` / `ai_task_status` | 查询阶段、日志、退出码、产物名称和摘要。断开后可以继续按任务 ID 查询 |
+| `ai_task_cancel` | 请求取消。看到终态 `cancelled` 时，该任务的虚拟机已关闭 |
+| `ai_task_artifact` | 从 `offset=0` 开始，通过 `next_offset` 读取已完成的产物，按 SHA-256 验证拼接结果 |
+
+两个脚本都从客户机的 `$VIOLET_WORKDIR` 开始。配置脚本使用 `export` 设置的变量对执行脚本可见。可以传入工作区 `inbox` 中的一个文件，或使用 `input_base64` 内嵌最多 256 KiB。输入可从 `$VIOLET_INPUT` 读取。将产物写入 `$VIOLET_OUTPUT`，Violet 会核对文件摘要再保存到任务结果目录。可用 `artifact_name` 设置下载文件名。
+
+客户机默认离线。若任务需要联网安装依赖，可以为该本机连接显式设置 `VIOLET_AI_NETWORK = "1"`，再由任务指定 `network = "nat"`。目录镜像下载与客户机联网分别配置。
+
+例如，在聊天里说「启动一台临时 Alpine，计算输入文本的 SHA-256，把结果文件交给我」。运行时可以收起 Violet。任务的日志和产物可以在「AI 任务」中查看，虚拟机磁盘在任务结束后清理。
+
+### 手动命令与现有实例
+
 桌面「命令台」支持运行中或已关机的托管 Alpine、已关机的 Alpine Live，以及运行中的持久化 Android、已连接的 SDK AVD 或已配置 SSH 的 Linux。每次为独立 Shell，需确认后执行。托管 Alpine 在运行时通过本地 virtio 通道执行 root 命令，无需 SSH 或网络。停机状态下的 Alpine 批处理以 root 离线启动、执行、同步和关机，挂载的可写磁盘会保留改动。可从 inbox 选择不超过 16 MiB 的输入文件，客户机通过 $VIOLET_INPUT 读取。将最多 256 KiB 写入 $VIOLET_OUTPUT 可得到带 SHA-256 的 outbox 文件。任务整体时限 90 秒，串口总输出含引导日志与编码后的附件上限为 1 MiB。
 
 ~~~powershell
@@ -371,7 +405,7 @@ $env:VIOLET_EXEC = 'alpine-dev,android'
 .\violet.exe mcp
 ~~~
 
-在 examples\mcp.json 中用实际绝对路径替换 command。MCP 通过 stdio 交换逐行 JSON-RPC，默认提供 21 项实例与磁盘管理工具。在客户端启动前设置 VIOLET_EXEC，逗号分隔实例名，可再提供 32 项按实例检查的客户机工具。CLI 与 MCP 和桌面须指向相同的工作区。桌面只给单次明确操作启动的子进程传入目标名。
+在 examples\mcp.json 中用实际绝对路径替换 command。MCP 通过 stdio 交换逐行 JSON-RPC。Violet 1.1.0 默认提供 22 项实例与磁盘管理工具。在客户端启动前设置 VIOLET_EXEC，逗号分隔实例名，可再提供 34 项按实例检查的客户机工具。CLI、MCP 和桌面须指向相同的工作区。桌面只给单次明确操作启动的子进程传入目标名。
 
 仅将可信客户端接入专用测试工作区。白名单按名称匹配，管理接口仍可创建、克隆、启动、关机和挂载资源。客户机命令能修改数据，包括删除文件。工作区之间用独立 VIOLET_HOME 隔离，避免提供敏感数据、私人 APK 或生产密钥。
 
