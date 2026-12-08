@@ -1,0 +1,12 @@
+[
+  {"tool":"android_status","expect":{"ready":true}},
+  {"tool":"android_info"},
+  {"tool":"app_start","args":{"package":"com.android.settings"}},
+  {"tool":"android_wait_for","args":{"package":"com.android.settings","resource":"com.android.settings:id/search_bar_title","timeout":20}},
+  {"tool":"android_click","args":{"resource":"com.android.settings:id/search_bar_title"}},
+  {"tool":"android_wait_for","args":{"resource":"android:id/search_src_text"}},
+  {"tool":"android_set_text","args":{"text":"Violet 中文测试 🍀"},"expect":{"replaced":true}},
+  {"tool":"android_wait_for","args":{"resource":"android:id/search_src_text","text":"Violet 中文测试 🍀"},"expect":{"count":1}},
+  {"tool":"instance_screen"},
+  {"tool":"android_key","args":{"key":"home"}}
+]

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "violet": {
+      "command": "C:\\Violet\\violet.exe",
+      "args": ["mcp"]
+    }
+  }
+}

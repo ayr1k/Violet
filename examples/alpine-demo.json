@@ -1,0 +1,6 @@
+[
+  {"tool":"instance_stats","expect":{"status":"running"}},
+  {"tool":"guest_exec","args":{"command":"uname -m; cat /etc/alpine-release; id"},"contains":"x86_64"},
+  {"tool":"guest_exec","args":{"command":"printf 'Violet test\\n'; exit 7"},"expect":{"code":7},"contains":"Violet test"},
+  {"tool":"guest_files"}
+]

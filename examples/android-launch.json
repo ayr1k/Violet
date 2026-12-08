@@ -1,0 +1,7 @@
+[
+  {"tool":"app_start","args":{"package":"com.android.settings"}},
+  {"tool":"app_wait","args":{"package":"com.android.settings","timeout":20}},
+  {"tool":"app_foreground","expect":{"package":"com.android.settings"}},
+  {"tool":"instance_screen"},
+  {"tool":"android_key","args":{"key":"home"}}
+]
