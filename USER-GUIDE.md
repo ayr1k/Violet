@@ -4,7 +4,7 @@
 
 Violet 是一个中文桌面虚拟机管理器。它使用 Rust、WPF、QEMU 和 Windows 虚拟机监控程序平台，支持在多个窗口中运行 Android、Linux，管理磁盘和快照，以及通过 VioDroid 打开独立的 Android 应用窗口。
 
-[下载安装程序](https://github.com/ayr1k/Violet/releases/download/v1.0.0/Violet-1.0.0-setup-x64.exe) · [下载便携包](https://github.com/ayr1k/Violet/releases/download/v1.0.0/Violet-1.0.0-windows-x64.zip) · [发布说明和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.0.0)
+[获取安装包、便携包和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.1.1) · [开源许可](LICENSE)
 
 首次安装没有预建实例。Windows 程序尚无 Authenticode 签名。升级前请备份数据，停止实例并从托盘彻底退出 Violet，运行新版安装程序。使用过早期联合测试包时，请将 Violet 装到独立目录。
 
@@ -26,13 +26,19 @@ Violet 是一个中文桌面虚拟机管理器。它使用 Rust、WPF、QEMU 和
 
 从 0.8.0 起，新安装的实例和磁盘列表为空。安装程序、便携包和准备脚本都不预建实例，也不捆绑 QEMU、ISO、Android SDK 或 Google 服务。升级保留已有实例。本文的 android13、alpine-dev 等为示例名称，请替换成自己创建的名称。
 
-1. 运行 Violet-1.0.0-setup-x64.exe 选择可写目录，安装后点「打开 Violet」。也可以解压便携包并双击 VioletDesktop.exe。
+1. 运行 Windows x64 安装程序并选择可写目录，安装后点「打开 Violet」。也可以解压便携包并双击 `VioletDesktop.exe`。
 2. 打开「镜像中心」，检查 Windows 虚拟机监控程序平台（WHP）。未启用时可以进入 Windows 功能，启用后重启系统。执行硬件自检。
 3. 下载或从本地导入 QEMU 和需要的系统镜像。QEMU 解包需要 7-Zip。下载或导入过程中会校验固定摘要，失败时保留原文件。引擎损坏时，先关闭所有实例，再点「本地修复」并选择对应 QEMU 安装包，旧引擎将备份到 runtime 子目录。
-4. 点击「新建实例」，从 4 个 Android 和 5 个 Linux 镜像中选择系统，输入名称并确认配置。也可通过高级创建使用其他 Linux ISO、Live 或 AVD。只有确认后才分配磁盘。
+4. 点击「新建实例」，选择已下载或导入的目录镜像，输入名称并确认配置。也可通过「高级创建」使用其他 ISO、Live 或 AVD。确认后分配磁盘。
 5. 在实例页启动，单击画面获取键盘焦点。F11 切换全屏，F5 刷新。主窗口点击 × 收到托盘，独立窗口点击 × 会将标签移回主窗口。要完全退出，右键托盘中的 Violet → 关闭全部实例并退出。等实例停止后再操作磁盘。
 
 Android 首次启动可能需要几十秒。Bliss 首次初始化选择 Launcher3，后续保留用户设置。Android 9 如果出现启动器选择，可点 Quickstep。自动安装 Alpine 后，控制台初始使用 root 登录，无密码，请执行 passwd。默认无网卡，也未启用 SSH。
+
+### 实例排序和镜像搜索
+
+从 1.1.1 起，在「我的实例」点「编辑顺序」，拖动卡片或列表行到目标位置，再点「完成」。两种视图共用已保存的顺序，后续新建的实例排在已排序的实例之后。普通模式可照常搜索和操作实例。
+
+在「镜像中心」输入镜像名称、版本、用途或文件名即可筛选。搜索可与 Android、Linux 和已导入分类一起使用。1.1.1 增加 Ubuntu Desktop 24.04.5.1 LTS、Linux Mint 22.3 Cinnamon、Linux Mint 22.3 Xfce 和 LMDE 7。
 
 ## 0.9.6 · Linux 安装、虚拟光驱与启动恢复
 
@@ -366,7 +372,7 @@ $b = .\violet.exe backup_create --name android13 | ConvertFrom-Json
 
 ### 安装 run-violet Skill
 
-1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.0/Violet-1.1.0-run-violet-skill.zip)。
+1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.1/Violet-1.1.1-run-violet-skill.zip)。
 2. 将整个 `run-violet` 目录放进本机 Codex 的个人技能目录。Windows 默认位置为 `%USERPROFILE%\.codex\skills`。保留其中的 `agents` 和 `references`。
 3. 按上节注册 Violet MCP。在 Codex 里输入「`$run-violet`，打开 Violet 功能菜单，列出当前会话可直接调用的操作」。Skill 会按当前连接选择操作，并在执行前核对实例和任务范围。
 

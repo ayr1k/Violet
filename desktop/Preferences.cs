@@ -16,6 +16,7 @@ partial class Shell {
         public bool HideMetrics {get;set;}
         public List<string> Toolbar {get;set;}
         public bool ListView {get;set;}
+        public List<string> InstanceOrder {get;set;}
         public bool Light {get;set;}
         public bool Compact {get;set;}
         public string VioPath {get;set;}

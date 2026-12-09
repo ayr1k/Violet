@@ -3,7 +3,7 @@ from pathlib import Path
 import json,zipfile,hashlib,subprocess
 dist=Path("dist")
 dist.mkdir(exist_ok=True)
-target=dist/"Violet-1.1.0-windows-x64.zip"
+target=dist/"Violet-1.1.1-windows-x64.zip"
 deps=json.loads(subprocess.check_output(['cargo','metadata','--offline','--locked','--filter-platform','x86_64-pc-windows-msvc','--format-version','1']))
 licenses=[]
 for p in deps['packages']:
@@ -12,15 +12,16 @@ for p in deps['packages']:
     licenses.append(p["name"]+" "+p["version"]+"  "+str(p['license']))
     for item in root.glob('LICENSE*'):
         if item.is_file(): licenses.append(item.read_text(encoding='utf8'))
-files={p.name:p.read_bytes() for p in map(Path,['target/release/violet.exe','target/release/VioletDesktop.exe','target/release/VioletClassic.exe','README.md','USER-GUIDE.md','VALIDATION.md'])}
+files={p.name:p.read_bytes() for p in map(Path,['target/release/violet.exe','target/release/VioletDesktop.exe','target/release/VioletClassic.exe','README.md','USER-GUIDE.md','VALIDATION.md','LICENSE'])}
 skill = Path("skills/run-violet")
 skill_files = [skill / "SKILL.md", skill / "agents/openai.yaml", *sorted((skill / "references").glob("*.md"))]
 skill_buffer = BytesIO()
 with zipfile.ZipFile(skill_buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as skill_zip:
     for source in skill_files:
         skill_zip.writestr(source.relative_to(skill.parent).as_posix(), source.read_bytes())
+    skill_zip.writestr("run-violet/LICENSE", files["LICENSE"])
 skill_payload = skill_buffer.getvalue()
-(dist / "Violet-1.1.0-run-violet-skill.zip").write_bytes(skill_payload)
+(dist / "Violet-1.1.1-run-violet-skill.zip").write_bytes(skill_payload)
 files["examples/run-violet.zip"] = skill_payload
 files['portable.flag']=b'Violet'
 files['prepare-local.ps1']=Path('scripts/prepare-local.ps1').read_bytes()

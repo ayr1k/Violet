@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 
@@ -17,19 +19,20 @@ partial class Shell {
         await CheckJobs(dir);
         CheckRanges();
         var catalog=Media.Catalog;
-        Pass(catalog.Length==10&&catalog.Select(m=>m.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count()==10,"unique catalog filenames");
+        Pass(catalog.Length==14&&catalog.Select(m=>m.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count()==14,"unique catalog filenames");
         state.Obj("host")["qemu"]="detected";
         state.Obj("host")["whp"]=true;
         Height=790;Width=1060;
         foreach(string group in new[]{"全部","Linux","Android","已导入"}){
             mediaFilter=group;Go(9);await Task.Delay(120);root.UpdateLayout();
             var rows=Parts<Border>(pane).Where(b=>catalog.Any(x=>x.Id==b.Tag as string)).ToArray();
-            Pass(rows.Length==(group=="全部"?10:group=="Linux"?5:group=="Android"?4:0),"catalog filter "+(group=="全部"?"all":group=="已导入"?"imported":group));
+            Pass(rows.Length==(group=="全部"?14:group=="Linux"?9:group=="Android"?4:0),"catalog filter "+(group=="全部"?"all":group=="已导入"?"imported":group));
             if(group=="Linux"||group=="Android")Shot(root,Path.Combine(dir,group.ToLowerInvariant()));
         }
         state["images"]=new object[]{"custom.iso",catalog[2].FileName.ToUpperInvariant()};
         Go(9);await Task.Delay(100);
         Pass(Parts<Border>(pane).Count(b=>catalog.Any(x=>x.Id==b.Tag as string))==1,"imported media matching");
+        await CheckCatalogSearch(dir);
         var dummy=Path.Combine(dir,"dummy");
         File.WriteAllText(dummy,"abc");
         var images=Path.Combine(RootPath,"images");
@@ -68,8 +71,35 @@ partial class Shell {
         probe.Prepare(RootPath,dummy,null,CancellationToken.None,m=>{});
         Pass(File.ReadAllText(Path.Combine(images,probe.FileName))=="abc","bounded import with correct SHA-256");
     }
+    async Task CheckCatalogSearch(string dir){
+        Func<string[]> visible=()=>Parts<Border>(pane).Select(b=>b.Tag as string)
+            .Where(id=>Media.Catalog.Any(m=>m.Id==id)).ToArray();
+        Func<TextBox> search=()=>Parts<TextBox>(pane).Single(t=>AutomationProperties.GetName(t)=="搜索镜像");
+        mediaFilter="全部";Go(9);await Task.Delay(80);
+        var find=search();
+        find.Text="MINT 22.3";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"MintCinnamon","MintXfce"})&&find==search(),"live catalog query by name and version");
+        Shot(root,Path.Combine(dir,"media-search"));
+        find.Text="ubuntu-24.04.5.1-desktop-amd64.iso";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"UbuntuDesktop"}),"catalog search by filename");
+        find.Text="轻量桌面";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"MintXfce"}),"catalog search by purpose");
+        mediaFilter="Android";Go(9);await Task.Delay(80);
+        Pass(search().Text=="轻量桌面"&&visible().Length==0&&Parts<TextBlock>(pane).Any(t=>t.Text=="没有匹配的镜像。"),
+            "catalog query combines with category filters");
+        search().Clear();root.UpdateLayout();
+        Pass(visible().Length==4,"clear search restores all Android images");
+        ComboBox select;Media[] choices;
+        var form=ChooseInstanceForm(out select,out choices);
+        Pass(choices.Length==1&&choices[0].Id=="Android12L"&&select.Items.Count==2&&
+            (string)select.Items[1]=="高级创建","wizard shows downloaded catalog files and advanced only");
+        await FormShot(form,dir,"downloaded-only-wizard");
+        state["images"]=new object[]{"custom.iso"};
+        form=ChooseInstanceForm(out select,out choices);
+        Pass(choices.Length==0&&select.Items.Count==1&&(string)select.SelectedItem=="高级创建","empty catalog leaves advanced available");
+        form.Close();
+    }
     async Task FormShot(Form form,string dir,string name){
-        ((Panel)form.Content).Background=form.Background;
         form.Opacity=0;form.ShowActivated=false;form.WindowStartupLocation=WindowStartupLocation.CenterScreen;
         form.Show();await Task.Delay(120);
         Shot((FrameworkElement)form.Content,Path.Combine(dir,name));form.Close();
@@ -123,7 +153,47 @@ partial class Shell {
             CoverIndex("mint-ubuntu.iso",false,false)==7&&CoverIndex("android-x86_64.iso",false,false)==0,"cover priority and fallback");
         prefs.ListView=false;Width=1200;Height=1450;Go(0);await Task.Delay(180);
         Shot(root,Path.Combine(dir,"covers"),null,1600);
+        await CheckInstanceLayout(dir);
         Vms.Clear();Vols.Clear();
+    }
+    async Task CheckInstanceLayout(string dir){
+        var keep=new[]{"Android 12L","Xubuntu","Arch Linux"};
+        foreach(var name in Vms.Keys.ToArray())if(!keep.Contains(name))Vms.Remove(name);
+        Func<Border[]> cards=()=>Parts<Border>(pane).Where(b=>b.Tag is InstanceCard).ToArray();
+        Func<string[]> names=()=>cards().Select(b=>((InstanceCard)b.Tag).Name).ToArray();
+        Width=1920;Height=790;Go(0);await Task.Delay(120);
+        var wide=cards();
+        Shot(root,Path.Combine(dir,"instances-wide"));
+        Pass(wide.Length==3&&wide.All(c=>Math.Abs(c.ActualWidth-InstanceCard.MaxWidth)<1)&&
+            wide[2].TranslatePoint(new Point(),pane).X<1000,
+            "three instance cards capped and left-aligned on wide windows");
+        Width=790;await Task.Delay(120);
+        var narrow=cards();
+        Pass(narrow.All(c=>c.ActualWidth<InstanceCard.MaxWidth)&&
+            narrow[2].TranslatePoint(new Point(),pane).Y>narrow[0].TranslatePoint(new Point(),pane).Y,
+            "small window shrinks and wraps cards");
+        var heading=Parts<TextBlock>(pane).Single(t=>t.Text=="我的实例");
+        var toolbar=Parts<Button>(pane).Single(b=>Parts<TextBlock>(b).Any(t=>t.Text=="编辑顺序"));
+        Pass(heading.ActualWidth>=120&&toolbar.TranslatePoint(new Point(),pane).Y>=heading.TranslatePoint(new Point(),pane).Y+heading.ActualHeight,
+            "small window keeps the heading legible above the toolbar");
+        Shot(root,Path.Combine(dir,"instances-narrow"));
+        prefs.InstanceOrder=new List<string>{null,"missing",keep[1],keep[1]};
+        Go(0);await Task.Delay(80);
+        Pass(names().SequenceEqual(new[]{keep[1],keep[0],keep[2]}),"old, duplicate and missing order entries merge with current instances");
+        var find=Parts<TextBox>(pane).Single(t=>AutomationProperties.GetName(t)=="搜索实例");
+        find.Text="Xubuntu";
+        Pass(cards().Count(b=>b.Visibility==Visibility.Visible)==1,"normal instance search");
+        var edit=Parts<Button>(pane).Single(b=>Parts<TextBlock>(b).Any(t=>t.Text=="编辑顺序"));
+        edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(100);
+        Pass(editingInstanceOrder&&cards().All(b=>b.AllowDrop&&b.IsVisible&&b.Cursor==System.Windows.Input.Cursors.SizeAll),"card edit mode enables reordering and shows all instances");
+        Pass(MoveInstance(keep[0],keep[2])&&!MoveInstance(keep[0],"missing"),"reorder cards and reject stale target");
+        prefs.ListView=true;Go(0);await Task.Delay(80);
+        Pass(cards().All(b=>b.AllowDrop)&&names().SequenceEqual(new[]{keep[1],keep[2],keep[0]}),"list shares card order and supports dragging");
+        Pass(MoveInstance(keep[0],keep[1]),"move list row to earlier position");
+        preferencesPath=null;prefs=new Preferences();LoadPreferences();
+        editingInstanceOrder=false;instanceFilter="";Go(0);await Task.Delay(80);
+        Pass(names().SequenceEqual(keep),"reordered instances persist in workspace preferences");
+        prefs.InstanceOrder=null;prefs.ListView=false;
     }
     async Task CheckJobs(string dir){
         string source=Path.Combine(dir,"local-source");

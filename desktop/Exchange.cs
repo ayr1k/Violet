@@ -161,13 +161,10 @@ partial class Shell {
         bool stop=false,finished=false;
         var cancel=Btn("当前文件完成后停止",()=>{stop=true;title.Text="正在完成当前文件…";});
         cancel.HorizontalAlignment=HorizontalAlignment.Right;
-        var dialog=new Window{Owner=this,Title="Violet · 文件传输",FontFamily=FontFamily,Background=B("#FCFBFF"),
+        var dialog=new Window{Owner=this,Title="Violet · 文件传输",FontFamily=FontFamily,
             Width=440,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
-            WindowStartupLocation=WindowStartupLocation.CenterOwner,
-            Content=Col(title,status.Space(0,16,0,10),bar,cancel.Space(0,18,0,0)).Space(24,24,24,22)};
-        dialog.Background=B("#FCFBFF");dialog.FontFamily=FontFamily;
-        var content=(FrameworkElement)dialog.Content;dialog.Content=null;
-        dialog.Content=StackTop(TitleStrip(dialog,false),content);
+            WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        dialog.Content=DialogFrame(dialog,Col(title,status.Space(0,16,0,10),bar,cancel.Space(0,18,0,0)).Space(24,24,24,22));
         dialog.Closing+=(s,e)=>{if(!finished){stop=true;e.Cancel=true;title.Text="正在完成当前文件…";}};
         exchangeActive=busy=true;pane.IsEnabled=false;
         try{

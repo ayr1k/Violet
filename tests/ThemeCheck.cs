@@ -1,17 +1,31 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using System.Collections.Generic;
 
 partial class Shell {
+    [DllImport("dwmapi.dll",ExactSpelling=true)]
+    static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
+
+    static void CheckWindowFrame(Window window){
+        Pass(WindowChrome.GetWindowChrome(window).GlassFrameThickness==new Thickness(1),"composited window frame");
+        if(Environment.OSVersion.Version.Build<22000)return;
+        var handle=new WindowInteropHelper(window).Handle;
+        int radius;
+        Pass(DwmGetWindowAttribute(handle,DwmCornerPreference,out radius,sizeof(int))==0&&radius==DwmRound,
+            "Windows 11 receives regular rounded corners");
+    }
     static IEnumerable<T> Parts<T>(DependencyObject root) where T:DependencyObject {
         if(root is T)yield return (T)root;
         for(int j=0;j<VisualTreeHelper.GetChildrenCount(root);j++)
@@ -57,6 +71,7 @@ partial class Shell {
     async Task ExerciseTheme(string dir){
         while(busy||state==null)await Task.Delay(50);
         timer.Stop();
+        CheckWindowFrame(this);
         foreach(string k in new[]{"qemu","adb","emulator"})state.Obj("host")[k]="";
         Go(3);await Task.Delay(120);
         var box=Parts<ComboBox>(root).First();
@@ -90,6 +105,11 @@ partial class Shell {
         var f=new Form(this,"选择镜像","完成"){Opacity=0,ShowActivated=false,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         var edit=f.Pick("启动 ISO",Enumerable.Range(1,45).Select(i=>"image-"+i+".iso"),true);
         f.Show();await Task.Delay(120);
+        CheckWindowFrame(f);
+        var frame=(Border)f.Content;
+        Pass(frame.BorderThickness==new Thickness(1)&&((SolidColorBrush)frame.BorderBrush).Color==((SolidColorBrush)B(WindowEdge)).Color&&
+            ((SolidColorBrush)frame.Background).Color==Colors.White,
+            "dialog has a distinct white surface and an even outline");
         var text=(TextBox)edit.Template.FindName("PART_EditableTextBox",edit);
         text.Text="other.iso";Pass(edit.Text=="other.iso","editable input");
         edit.IsDropDownOpen=true;await Task.Delay(120);

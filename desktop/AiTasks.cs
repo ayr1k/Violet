@@ -36,7 +36,7 @@ partial class Shell {
         var dialog=new Window {
             Title="Violet · AI 任务",Icon=Icon,Owner=this,Width=720,Height=565,
             MinWidth=520,MinHeight=440,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-            FontFamily=FontFamily,Background=B("#FCFBFF"),ShowInTaskbar=false
+            FontFamily=FontFamily,ShowInTaskbar=false
         };
         var picker=new ComboBox{DisplayMemberPath="Label",SelectedValuePath="Id",MinWidth=250};
         var health=T("正在检查运行环境…",13,Muted);health.TextWrapping=TextWrapping.Wrap;
@@ -111,7 +111,7 @@ partial class Shell {
         };
         var bar=Pair(picker,Row(options.Space(0,0,8,0),cancel.Space(0,0,8,0),result));
         var top=Col(bar,health.Space(0,12,0,6),status.Space(0,0,0,10));
-        dialog.Content=StackTop(top,Box(output,"#201D33",10,8)).Space(16,16,16,16);
+        dialog.Content=DialogFrame(dialog,StackTop(top,Box(output,"#201D33",10,8)).Space(16,16,16,16),true);
         var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
         timer.Tick+=async (s,e)=>await refresh();
         dialog.Closed+=(s,e)=>{closed=true;timer.Stop();aiTaskWindow=null;};

@@ -12,14 +12,14 @@ partial class Shell {
         public Form(Shell owner,string title,string action="确定",string cancelLabel="取消",bool defaultAction=true){
             Title=title;Icon=owner.Icon;if(!owner.check)Owner=owner;Width=438;SizeToContent=SizeToContent.Height;MaxHeight=Math.Min(720,SystemParameters.WorkArea.Height-24);
             WindowStartupLocation=WindowStartupLocation.CenterOwner;ResizeMode=ResizeMode.NoResize;
-            FontFamily=owner.FontFamily;Background=B("#FCFBFF");ShowInTaskbar=false;
+            FontFamily=owner.FontFamily;ShowInTaskbar=false;
 
             var cancel=Btn(cancelLabel,()=>DialogResult=false);cancel.IsCancel=true;
             var ok=Btn(action,()=>DialogResult=true,"",true);ok.IsDefault=defaultAction;
             var buttons=Row(cancel.Space(0,0,10,0),ok);buttons.HorizontalAlignment=HorizontalAlignment.Right;
             var body=new DockPanel();buttons.Space(0,22,0,0);DockPanel.SetDock(buttons,Dock.Bottom);
             body.Children.Add(buttons);body.Children.Add(Scroll(fields));
-            Content=StackTop(TitleStrip(this,false),body.Space(24,10,24,22));
+            Content=DialogFrame(this,body.Space(24,10,24,22));
         }
         public TextBox Field(string caption,string value=""){
             var box=new TextBox{Text=value};fields.Children.Add(T(caption,14,Muted).Space(0,14,0,6));fields.Children.Add(box);return box;

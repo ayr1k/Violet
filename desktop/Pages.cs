@@ -72,19 +72,40 @@ partial class Shell {
         Run("instance_stop",new{name,if_birth=Vms.Obj(name).Obj("run").S("born")},live?"已请求退出。":Alpine(name)?"正在关闭 Alpine。":Persistent(name)?"Android 正在保存数据并关机。":"已请求关机。Alpine Live 无响应时，请登录 root 输入 poweroff。");
     }
     string instanceFilter="";
+    bool editingInstanceOrder;
+    static bool ContainsQuery(string value,string query){
+        return value!=null&&value.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+    }
+    static Border SearchField(string prompt,string tooltip,string value,double width,out TextBox entry){
+        var input=new TextBox{Text=value,Width=width,BorderThickness=new Thickness(0),Background=Brushes.Transparent,
+            VerticalContentAlignment=VerticalAlignment.Center,ToolTip=tooltip};
+        System.Windows.Automation.AutomationProperties.SetName(input,prompt);
+        var placeholder=T(prompt,13,Muted);placeholder.IsHitTestVisible=false;
+        Action update=()=>placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        update();input.TextChanged+=(s,e)=>update();
+        input.KeyDown+=(s,e)=>{if(e.Key==Key.Escape){input.Clear();e.Handled=true;}};
+        var field=new Grid();field.Children.Add(placeholder);field.Children.Add(input);
+        var box=Box(Row(I("\uE721",15,Muted).Space(0,0,8,0),field),White,10,8);
+        box.BorderThickness=new Thickness(1);box.BorderBrush=B("#E9E6F6");
+        entry=input;return box;
+    }
     FrameworkElement Library(){
-        var cards=new WrapPanel();
-        var sc=Scroll(cards);
         bool rows=prefs.ListView;
-        var find=new TextBox{Text=instanceFilter,Width=121,BorderThickness=new Thickness(0),Background=Brushes.Transparent,VerticalContentAlignment=VerticalAlignment.Center,ToolTip="按实例名、系统或镜像搜索"};
-        var placeholder=T("搜索实例",13,Muted);placeholder.IsHitTestVisible=false;
-        var field=new Grid();field.Children.Add(placeholder);field.Children.Add(find);
-        var search=Box(Row(I("\uE721",15,Muted).Space(0,0,8,0),field),White,10,8);
-        search.BorderThickness=new Thickness(1);search.BorderBrush=B("#E9E6F6");
+        var cards=new InstanceGrid(rows);
+        var sc=Scroll(cards);
+        TextBox find;
+        var search=SearchField("搜索实例","按实例名、系统或镜像搜索",instanceFilter,105,out find);
         var mode=Tool(rows?"卡片视图":"列表视图",rows?"\uECA5":"\uE8FD",()=>{prefs.ListView=!rows;SavePreferences();Go(0);});
-        var head=Heading("我的实例",Row(search,mode.Space(4,0,4,0),Btn("多开管理",()=>Go(10)).Space(0,0,8,0),Btn("新建实例",CreateInstance,"\uE710",true)));
-        foreach(var key in Vms.Keys.OrderByDescending(n=>Vms.Obj(n).S("kind")=="android")
-                .ThenByDescending(n=>Vms.Obj(n).S("iso").ToLowerInvariant().Contains("bliss-v16.")||Alpine(n)).ThenBy(n=>n)){
+        editingInstanceOrder=editingInstanceOrder&&Vms.Count>1;
+        bool editing=editingInstanceOrder;
+        var edit=Btn(editing?"完成":"编辑顺序",()=>{editingInstanceOrder=!editing;Go(0);},"",editing);
+        edit.IsEnabled=Vms.Count>1;
+        search.Visibility=editing?Visibility.Collapsed:Visibility.Visible;
+        var head=ResponsiveHeading("我的实例",Row(search,mode.Space(4,0,4,0),edit.Space(0,0,8,0),
+            Btn("多开管理",()=>Go(10)).Space(0,0,8,0),Btn("新建实例",CreateInstance,"\uE710",true)));
+        if(editing)head=Col(head,T("拖动实例调整位置，卡片和列表共用顺序。",13,Muted).Space(0,-10,0,14));
+        string dragging=null;
+        foreach(var key in OrderedInstances()){
             string n=key;Map i=Vms.Obj(n);bool live=Running(n),android=i.S("kind")=="android";
             string system=(i["iso"]??i.S("previous_iso")).ToString().ToLowerInvariant();
             if(system=="")system=n.ToLowerInvariant();
@@ -92,7 +113,9 @@ partial class Shell {
             var cover=Box(null,White,14);
             cover.CornerRadius=new CornerRadius(14,14,0,0);cover.Height=186;
             cover.Background=new ImageBrush(CoverSource(index)){Stretch=Stretch.UniformToFill};
+            RenderOptions.SetBitmapScalingMode(cover,BitmapScalingMode.HighQuality);
             var title=T(n,rows?17:19,Ink,true);title.ToolTip=n;
+            FrameworkElement name=editing?Pair(title,I("\uE700",16,Purple).Space(8,0,0,0)):(FrameworkElement)title;
             var menu=Tool("更多操作","\uE712",()=>{});menu.Background=B(Soft);
             menu.Click+=(s,e)=>InstanceMenu(menu,n);
             var start=Btn(live?"打开":"启动",()=>Launch(n),live?"\uE8A7":"\uE768",live);
@@ -105,7 +128,7 @@ partial class Shell {
             if(i.S("gpu")=="True")os+=" · GPU";
             if(Persistent(n)&&system.Contains("android-x86_64-9."))os=i.S("nat")=="True"?"Android 9 · NAT":"Android 9";
             var catalog=Media.Catalog.FirstOrDefault(x=>!x.Engine&&x.FileName.Equals(system,StringComparison.OrdinalIgnoreCase));
-            if(catalog!=null&&catalog.Linux&&!Alpine(n))os=catalog.Title.Split(' ')[0]+" · "+catalog.Purpose;
+            if(catalog!=null&&catalog.Linux&&!Alpine(n))os=CoverName(index)+" · "+catalog.Purpose;
             if(Persistent(n)&&catalog!=null&&(catalog.Id=="Android12L"||catalog.Id=="Android81"))
                 os=catalog.Title.Split('·')[0].Trim()+(i.S("nat")=="True"?" · NAT":"");
             string stage=BootStage(n);
@@ -116,22 +139,26 @@ partial class Shell {
             Border card;
             if(rows){
                 cover.Width=77;cover.Height=64;cover.CornerRadius=new CornerRadius(10);
-                var details=Col(title,T(os+"   ·   "+specs.Text,13,Muted).Space(0,5,0,0));
+                var details=Col(name,T(os+"   ·   "+specs.Text,13,Muted).Space(0,5,0,0));
                 card=Box(Pair(Pair(cover,details,94),Row(status.Space(0,0,20,0),actions)),White,14,12);
                 card.Margin=new Thickness(0,0,0,10);
             }else{
                 var label=T(index==10?"SystemRescue":os,12,Purple,true);
                 label.TextAlignment=TextAlignment.Right;label.ToolTip=os;
-                var info=Col(title,Pair(status,label,68).Space(0,7,0,0),specs.Space(0,14,0,19),actions);
+                var info=Col(name,Pair(status,label,68).Space(0,7,0,0),specs.Space(0,14,0,19),actions);
                 info.Margin=new Thickness(13,14,13,14);
                 card=Box(Col(cover,info));
-                card.Margin=new Thickness(0,0,12,16);
+                card.MaxWidth=InstanceCard.MaxWidth;
+                card.Margin=new Thickness(0,0,InstanceCard.Gap,16);
             }
             card.BorderThickness=new Thickness(1);card.BorderBrush=B("#EBE8F7");
             card.ToolTip=os+"   ·   "+(i["avd"]??i["iso"]??"本地系统盘");
             if(GenericLinux(n))card.ToolTip+="\n"+BootLabel(stage)+"  ·  "+(i.S("iso")==""?"光驱为空":"已挂载 "+i.S("iso"));
-            card.Tag=n+" "+os+" "+system+" "+i.S("kind");
-            if(!Paused(n)&&(Persistent(n)||(live&&Alpine(n))))AcceptFile(card,n);
+            card.Tag=new InstanceCard(n,n+" "+os+" "+system+" "+i.S("kind"),cover);
+            if(editing){
+                actions.IsEnabled=false;
+                EnableInstanceDrag(card,()=>dragging,id=>dragging=id);
+            }else if(!Paused(n)&&(Persistent(n)||(live&&Alpine(n))))AcceptFile(card,n);
             cards.Children.Add(card);
         }
         if(cards.Children.Count==0)return StackTop(head,Welcome());
@@ -140,30 +167,16 @@ partial class Shell {
         var main=new Grid();main.Children.Add(sc);main.Children.Add(nothing);
         Action filter=()=>{
             instanceFilter=find.Text;
-            placeholder.Visibility=instanceFilter.Length==0?Visibility.Visible:Visibility.Collapsed;
             int count=0;
             foreach(Border c in cards.Children){
-                bool show=c.Tag.ToString().IndexOf(instanceFilter.Trim(),StringComparison.OrdinalIgnoreCase)>=0;
+                bool show=editing||ContainsQuery(((InstanceCard)c.Tag).SearchText,instanceFilter.Trim());
                 if(show)count++;
                 c.Visibility=show?Visibility.Visible:Visibility.Collapsed;
             }
             nothing.Visibility=count==0?Visibility.Visible:Visibility.Collapsed;
         };
         find.TextChanged+=(s,e)=>filter();
-        find.KeyDown+=(s,e)=>{if(e.Key==Key.Escape)find.Clear();};
         filter();
-        sc.SizeChanged+=(s,e)=>{
-            if(sc.ActualWidth<=100)return;
-            double width=sc.ActualWidth-19;
-            int cols=Math.Max(2,(int)(width/232));
-            if(cards.Children.Count==3)cols=Math.Min(cols,3);
-            if(cards.Children.Count<=2)cols=Math.Max(2,(int)(width/250));
-            double cardWidth=Math.Floor(width/cols)-12;
-            foreach(Border c in cards.Children){
-                c.Width=rows?width:cardWidth;
-                if(!rows)((FrameworkElement)((Panel)c.Child).Children[0]).Height=Math.Max(111,Math.Min(sc.ActualHeight-207,Math.Min(240,cardWidth*.88)));
-            }
-        };
         return StackTop(head,main);
     }
     FrameworkElement Empty(string title,string intro,Action act,string label){

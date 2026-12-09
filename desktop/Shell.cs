@@ -12,8 +12,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:AssemblyVersion("1.1.0.0")]
-[assembly:AssemblyInformationalVersion("1.1.0")]
+[assembly:AssemblyVersion("1.1.1.0")]
+[assembly:AssemblyInformationalVersion("1.1.1")]
 partial class Shell:Window {
     const string Purple="#663BE6", Ink="#201D33", Muted="#706D84", Soft="#F0ECFF", White="#FFFFFF";
     static Brush B(string s){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(s);b.Freeze();return b;}
@@ -74,6 +74,25 @@ partial class Shell:Window {
     }
     static FrameworkElement Heading(string title,FrameworkElement right){
         var h=Pair(T(title,30,Ink,true),right);h.Margin=new Thickness(0,20,0,26);return h;
+    }
+    static FrameworkElement ResponsiveHeading(string title,FrameworkElement tools){
+        var label=T(title,30,Ink,true);
+        var natural=new Size(Double.PositiveInfinity,Double.PositiveInfinity);
+        label.Measure(natural);tools.Measure(natural);
+        double inlineWidth=Math.Ceiling(label.DesiredSize.Width+tools.DesiredSize.Width+16);
+        var header=Pair(label,tools);
+        header.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        header.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        header.Margin=new Thickness(0,20,0,26);
+        tools.HorizontalAlignment=HorizontalAlignment.Right;
+        header.SizeChanged+=(s,e)=>{
+            if(!e.WidthChanged)return;
+            bool stacked=e.NewSize.Width<inlineWidth;
+            Grid.SetRow(tools,stacked?1:0);Grid.SetColumn(tools,stacked?0:1);
+            Grid.SetColumnSpan(tools,stacked?2:1);Grid.SetColumnSpan(label,stacked?2:1);
+            tools.Margin=new Thickness(0,stacked?10:0,0,0);
+        };
+        return header;
     }
     Map inventoryState;
     Map state{get{return Home.inventoryState;}set{Home.inventoryState=value;Home.QueueBootCheck();}}
@@ -159,7 +178,7 @@ partial class Shell:Window {
         Closed+=(s,e)=>{StopBootWatchers();timer.Stop();CancelDrag();CloseGroups();DisposeTray();Disconnect();};
         int idleTicks=0;
         timer.Tick+=(s,e)=>{
-            if(state==null||exiting||Hosts.Any(w=>w.Occupied||w.dragButton!=null))return;
+            if(state==null||exiting||Hosts.Any(w=>w.Occupied||w.dragButton!=null||w.draggingInstance))return;
             if(!Vms.Keys.Any(Running)&&(pinned.Count==0||++idleTicks<4))return;
             idleTicks=0;Refresh(true);
         };
@@ -301,7 +320,7 @@ partial class Shell:Window {
         try{Process.Start(new ProcessStartInfo(Path.Combine(RootPath,dir)){UseShellExecute=true});}catch(Exception e){Error(e);}
     }
     FrameworkElement Settings(){
-        var v=Col(Heading("设置",T("Violet   1.1.0",14,Muted)));
+        var v=Col(Heading("设置",T("Violet   1.1.1",14,Muted)));
         var close=new ComboBox{ItemsSource=new[]{"最小化到系统托盘","退出 Violet"},SelectedIndex=prefs.ExitOnClose?1:0,Width=202,VerticalAlignment=VerticalAlignment.Center};
         close.SelectionChanged+=(s,e)=>{prefs.ExitOnClose=close.SelectedIndex==1;SavePreferences();};
         v.Children.Add(T("窗口与操作",17,Ink,true).Space(0,0,0,10));

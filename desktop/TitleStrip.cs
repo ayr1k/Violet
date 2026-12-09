@@ -1,22 +1,45 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Shapes;
 
 partial class Shell {
     Action<bool> positionButtons;
+    const string DialogSurface="#FFFFFF",DialogTitle="#EEE9FA",WindowEdge="#AC9BC8";
+    const int DwmCornerPreference=33, DwmBorderColor=34, DwmRound=2;
+    [DllImport("dwmapi.dll",ExactSpelling=true)]
+    static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
+
+    static FrameworkElement DialogFrame(Window window,FrameworkElement body,bool controls=false){
+        window.Background=B(DialogSurface);
+        var title=TitleStrip(window,controls);
+        return new Border{Background=window.Background,BorderBrush=B(WindowEdge),BorderThickness=new Thickness(1),
+            Child=StackTop(title,body)};
+    }
     // WindowChrome keeps caption dragging, double-click, resize and the system menu.
     static FrameworkElement TitleStrip(Window window,bool controls,bool main=false){
         int height=main?52:44;
+        window.UseLayoutRounding=true;
         WindowChrome.SetWindowChrome(window,new WindowChrome{
-            CaptionHeight=height-(controls?6:0),GlassFrameThickness=new Thickness(0),
+            // A minimal glass frame leaves clipping to the desktop compositor instead of an aliased HWND region.
+            CaptionHeight=height-(controls?6:0),GlassFrameThickness=new Thickness(1),CornerRadius=new CornerRadius(0),
             ResizeBorderThickness=new Thickness(controls?6:0),UseAeroCaptionButtons=false});
+        window.SourceInitialized+=(s,e)=>{
+            var hwnd=new WindowInteropHelper(window).Handle;
+            int radius=DwmRound;
+            if(DwmSetWindowAttribute(hwnd,DwmCornerPreference,ref radius,sizeof(int))!=0)return;
+            var color=((SolidColorBrush)B(WindowEdge)).Color;
+            int border=color.R|(color.G<<8)|(color.B<<16);
+            DwmSetWindowAttribute(hwnd,DwmBorderColor,ref border,sizeof(int));
+        };
         if(window.Icon==null)window.Icon=Resource("Mark",64);
-        var strip=new Grid{Height=height,Background=B(main?"#F2EFFF":"#F6F4FF")};
+        var strip=new Grid{Height=height,Background=B(main?"#F2EFFF":DialogTitle)};
         var dots=Row();dots.HorizontalAlignment=HorizontalAlignment.Left;
         dots.Margin=new Thickness(main?16:10,2,0,0);
         WindowChrome.SetIsHitTestVisibleInChrome(dots,true);

@@ -25,7 +25,7 @@ partial class Shell {
             profile=draft;width=w;height=h;
             Title="键鼠映射 · "+package;Width=1080;Height=720;MinWidth=790;MinHeight=550;
             WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
-            Background=B("#F6F4FF");FontFamily=owner.FontFamily;FontSize=14;
+            FontFamily=owner.FontFamily;FontSize=14;
             var shot=source.CloneCurrentValue();shot.Freeze();
             var frame=new Grid{Background=B("#0F0E18"),ClipToBounds=true};
             frame.Children.Add(new Image{Source=shot,Stretch=Stretch.Uniform});
@@ -58,7 +58,7 @@ partial class Shell {
             var layout=new DockPanel{Margin=new Thickness(18)};
             DockPanel.SetDock(bar,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);
             layout.Children.Add(bar.Space(0,0,0,14));layout.Children.Add(footer.Space(0,14,0,0));
-            layout.Children.Add(Pair(frame,sidebar.Space(14,0,0,0)));Content=StackTop(TitleStrip(this,true),layout);
+            layout.Children.Add(Pair(frame,sidebar.Space(14,0,0,0)));Content=DialogFrame(this,layout,true);
             layer.SizeChanged+=(s,e)=>Draw();
             layer.MouseLeftButtonDown+=(s,e)=>{
                 var pt=e.GetPosition(layer);var r=Bounds;

@@ -81,6 +81,21 @@
     "mode": "install"
   },
   {
+    "id": "UbuntuDesktop",
+    "title": "Ubuntu Desktop 24.04.5.1 LTS",
+    "fileName": "ubuntu-24.04.5.1-desktop-amd64.iso",
+    "url": "https://releases.ubuntu.com/24.04/ubuntu-24.04.5.1-desktop-amd64.iso",
+    "hash": "4da4a0c9035da8e68a59a838674f403f0a54472c78a83b4fb7f78d03588f85a7",
+    "maxBytes": 7516192768,
+    "sizeLabel": "约 5.8 GiB",
+    "family": "Linux",
+    "purpose": "桌面入门",
+    "cpu": 4,
+    "memoryMiB": 6144,
+    "diskGiB": 24,
+    "mode": "install"
+  },
+  {
     "id": "Xubuntu",
     "title": "Xubuntu 24.04.5 LTS",
     "fileName": "xubuntu-24.04.5-desktop-amd64.iso",
@@ -93,6 +108,51 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 24,
+    "mode": "install"
+  },
+  {
+    "id": "MintCinnamon",
+    "title": "Linux Mint 22.3 Cinnamon",
+    "fileName": "linuxmint-22.3-cinnamon-64bit.iso",
+    "url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-cinnamon-64bit.iso",
+    "hash": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
+    "maxBytes": 4294967296,
+    "sizeLabel": "约 3 GiB",
+    "family": "Linux",
+    "purpose": "日常桌面",
+    "cpu": 4,
+    "memoryMiB": 4096,
+    "diskGiB": 20,
+    "mode": "install"
+  },
+  {
+    "id": "MintXfce",
+    "title": "Linux Mint 22.3 Xfce",
+    "fileName": "linuxmint-22.3-xfce-64bit.iso",
+    "url": "https://mirrors.edge.kernel.org/linuxmint/stable/22.3/linuxmint-22.3-xfce-64bit.iso",
+    "hash": "45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776",
+    "maxBytes": 4294967296,
+    "sizeLabel": "约 3 GiB",
+    "family": "Linux",
+    "purpose": "轻量桌面",
+    "cpu": 2,
+    "memoryMiB": 3072,
+    "diskGiB": 18,
+    "mode": "install"
+  },
+  {
+    "id": "MintDebian",
+    "title": "LMDE 7 · Linux Mint Debian Edition",
+    "fileName": "lmde-7-cinnamon-64bit.iso",
+    "url": "https://mirrors.edge.kernel.org/linuxmint/debian/lmde-7-cinnamon-64bit.iso",
+    "hash": "520b9de3e06871d69292f0e82a5979b62088ad83fdf4dce1d19100118a7033e4",
+    "maxBytes": 4294967296,
+    "sizeLabel": "约 3 GiB",
+    "family": "Linux",
+    "purpose": "Debian 桌面",
+    "cpu": 4,
+    "memoryMiB": 4096,
+    "diskGiB": 20,
     "mode": "install"
   },
   {
