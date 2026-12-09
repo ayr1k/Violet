@@ -80,14 +80,24 @@ pub fn batch(
     lock: Option<File>,
     input_name: Option<&str>,
 ) -> Result<Value> {
+    ensure!(
+        !command.is_empty() && command.len() <= 8192 && !command.contains('\0'),
+        "invalid command"
+    );
+    batch_inner(store, state, name, command, lock, input_name)
+}
+fn batch_inner(
+    store: &Store,
+    state: &mut State,
+    name: &str,
+    command: &str,
+    lock: Option<File>,
+    input_name: Option<&str>,
+) -> Result<Value> {
     let i = &state.instances[name];
     ensure!(
         i.kind == "linux" && i.iso.is_some(),
         "guest_run requires Alpine virt ISO"
-    );
-    ensure!(
-        !command.is_empty() && command.len() <= 8192 && !command.contains('\0'),
-        "invalid command"
     );
     let installed = i.alpine;
     let mut spec = engine::plan(store, state, name, i, false)?;
@@ -252,8 +262,8 @@ fn console(store: &Store, child: &mut Child, id: &str, installed: bool) -> Resul
     )
 }
 
-pub fn prepare_volume(store: &Store, id: &str, gib: u64, iso: &str) -> Result<()> {
-    // No existing system disk, credentials, other data volumes or network.
+pub fn disk_job(store: &Store, id: &str, gib: u64, iso: &str, cmd: &str) -> Result<Value> {
+    // Attach exactly the nominated disk to the offline maintenance guest.
     let name = format!("init-{}", &id[..16]);
     let sys = format!("{name}-os");
     let mut scratch = State::default();
@@ -276,6 +286,12 @@ pub fn prepare_volume(store: &Store, id: &str, gib: u64, iso: &str) -> Result<()
             boot: None,
             previous_iso: None,
             virtio_video: None,
+            linux_compatibility: false,
+            fedora_whpx: false,
+            desktop_clipboard: None,
+            desktop_files: false,
+            desktop_setup: String::new(),
+            fedora_auto: None,
             avd: None,
             nat: false,
             gpu: false,
@@ -287,11 +303,14 @@ pub fn prepare_volume(store: &Store, id: &str, gib: u64, iso: &str) -> Result<()
             run: None,
         },
     );
+    batch_inner(store, &mut scratch, &name, cmd, None, None)
+}
+pub fn prepare_volume(store: &Store, id: &str, gib: u64, iso: &str) -> Result<()> {
     disk::stamp(&store.path(id), id)?;
     let cmd = include_str!("alpine-volume.sh")
         .replace("\r\n", "\n")
         .replace("@DISK@", id);
-    let result = batch(store, &mut scratch, &name, &cmd, None, None)?;
+    let result = disk_job(store, id, gib, iso, &cmd)?;
     ensure!(
         result["code"] == 0 && string(&result, "output")?.contains("Violet-volume-ready"),
         "ext4 initialization failed: {}",

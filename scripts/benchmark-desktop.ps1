@@ -11,7 +11,7 @@ $qa=Join-Path $PWD.Path '.run\display'
 $run=$Mode+'-'+[guid]::NewGuid().ToString('N')
 $fx=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
 $refs=@('WindowsBase','PresentationCore','PresentationFramework') | ForEach-Object {"/r:$fx\WPF\$_.dll"}
-$viewer='desktop\Viewer.cs'
+$viewer=@('desktop\Viewer.cs','desktop\ViewerClipboard.cs','desktop\RfbHextile.cs')
 $dest=(Resolve-Path target\release).Path
 & "$fx\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ "/out:$dest\Bench.exe" /r:System.Web.Extensions.dll /r:System.Xaml.dll @refs desktop\Bridge.cs desktop\Keymap.cs desktop\KeyboardCapture.cs $viewer tests\DisplayBench.cs
 if($LASTEXITCODE){throw 'build'}

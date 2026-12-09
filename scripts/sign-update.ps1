@@ -1,4 +1,4 @@
-param([switch]$Initialize,[string]$Version='1.1.1',[string]$KeyFile,[switch]$Legacy)
+param([switch]$Initialize,[string]$Version='1.1.2',[string]$KeyFile,[switch]$Legacy)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Security
 $base=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path

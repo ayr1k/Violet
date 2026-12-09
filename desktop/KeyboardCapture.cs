@@ -85,6 +85,7 @@ sealed class KeyboardCapture : IDisposable {
 // a shortcut's ordinary keys are up before its modifiers.
 sealed class CapturedKeys {
     readonly List<byte> pressed=new List<byte>();
+    internal bool Has(byte scan){return pressed.Contains(scan);}
     internal bool Queue(LinkedList<byte[]> moves,byte scan,bool down){
         if(down){if(!pressed.Contains(scan))pressed.Add(scan);}
         else if(!pressed.Remove(scan))return false;

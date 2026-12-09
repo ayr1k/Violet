@@ -3,7 +3,7 @@ from pathlib import Path
 import json,zipfile,hashlib,subprocess
 dist=Path("dist")
 dist.mkdir(exist_ok=True)
-target=dist/"Violet-1.1.1-windows-x64.zip"
+target=dist/"Violet-1.1.2-windows-x64.zip"
 deps=json.loads(subprocess.check_output(['cargo','metadata','--offline','--locked','--filter-platform','x86_64-pc-windows-msvc','--format-version','1']))
 licenses=[]
 for p in deps['packages']:
@@ -21,13 +21,14 @@ with zipfile.ZipFile(skill_buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=9) a
         skill_zip.writestr(source.relative_to(skill.parent).as_posix(), source.read_bytes())
     skill_zip.writestr("run-violet/LICENSE", files["LICENSE"])
 skill_payload = skill_buffer.getvalue()
-(dist / "Violet-1.1.1-run-violet-skill.zip").write_bytes(skill_payload)
+(dist / "Violet-1.1.2-run-violet-skill.zip").write_bytes(skill_payload)
 files["examples/run-violet.zip"] = skill_payload
 files['portable.flag']=b'Violet'
 files['prepare-local.ps1']=Path('scripts/prepare-local.ps1').read_bytes()
 files['examples/live-check.ps1']=Path('examples/live-check.ps1').read_bytes()
 files['examples/android-check.ps1']=Path('examples/android-check.ps1').read_bytes()
 files['examples/alpine-check.ps1']=Path('examples/alpine-check.ps1').read_bytes()
+files['examples/violet-clipboard.py']=Path('examples/violet-clipboard.py').read_bytes()
 for example in ['verify-local.ps1','linux-network-check.ps1','display-benchmark.py','violet_harness.py','android-demo.json','android-launch.json','alpine-demo.json','managed-check.ps1','ai-mcp.toml','ai-task-check.py']:
     files['examples/'+example]=Path('examples',example).read_bytes()
 files['examples/mcp.json']=Path('examples/mcp.json').read_bytes()

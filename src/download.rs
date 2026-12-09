@@ -101,6 +101,49 @@ pub(crate) fn alpine_name() -> Result<String> {
     Ok(item("Alpine")?.file_name)
 }
 
+pub(crate) fn desktop_alpine(store: &super::Store) -> Result<(String, File)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let media = item("Alpine")?;
+    let path = store.root.join("images").join(&media.file_name);
+    if !path.try_exists()? {
+        let staged = store
+            .root
+            .join("images")
+            .join(format!(".violet-{}", super::uid()));
+        prepare_alpine(&path, &staged, true, || Ok(()))?;
+        let result = fs::rename(&staged, &path);
+        if result.is_err() {
+            let _ = fs::remove_file(staged);
+            if !path.try_exists()? {
+                result?;
+            }
+        }
+    }
+    ensure!(
+        !path.symlink_metadata()?.is_symlink(),
+        "invalid Alpine ISO link"
+    );
+    // Deny writes and deletion until the isolated QEMU process is finished.
+    let mut file = fs::OpenOptions::new().read(true).share_mode(1).open(path)?;
+    media.check_size(file.metadata()?.len())?;
+    let mut digest = Sha256::new();
+    let mut buffer = [0; 65536];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        digest.update(&buffer[..count]);
+    }
+    let hash: String = digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    ensure!(hash == media.hash, "Alpine ISO SHA-256 mismatch");
+    Ok((media.file_name, file))
+}
+
 // Copy and verify the same bytes that will be given to QEMU. The task's private
 // copy does not refer back to the live workspace or to a downloaded URL.
 pub(crate) fn prepare_alpine(

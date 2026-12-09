@@ -12,8 +12,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:AssemblyVersion("1.1.1.0")]
-[assembly:AssemblyInformationalVersion("1.1.1")]
+[assembly:AssemblyVersion("1.1.2.0")]
+[assembly:AssemblyInformationalVersion("1.1.2")]
 partial class Shell:Window {
     const string Purple="#663BE6", Ink="#201D33", Muted="#706D84", Soft="#F0ECFF", White="#FFFFFF";
     static Brush B(string s){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(s);b.Freeze();return b;}
@@ -275,7 +275,9 @@ partial class Shell:Window {
         if(busy||exiting||retiring||Hosts.Any(w=>w!=this&&w.busy))return;refreshing=busy=true;
         try{
             bool initial=state==null;
-            var next=await Task.Run(()=>Bridge.Call("inventory"));
+            var console=Hosts.FirstOrDefault(w=>w.IsActive&&w.page==1)??(page==1?this:null);
+            string statusName=console==null?null:console.active;
+            var next=await Task.Run(()=>Bridge.Call("inventory",statusName==null?null:new{name=statusName}));
             bool same=quiet&&page!=1&&state!=null&&new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(next)==new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(state);
             bool pauseChanged=page==1&&active!=null&&Paused(active)!=(next.Obj("instances").Obj(active).Obj("run").S("paused")=="True");
             state=next;
@@ -311,7 +313,9 @@ partial class Shell:Window {
                 ShowInstance(name);
                 if(HostOf(name)!=this&&!retiring&&page!=1)Go(page);
             }else Go(next<0?page:next);
-            message.Text=op=="host_probe"?"WHP 自检通过    AX = "+result.S("ax"):note;
+            string setup=result.S("linux_setup_notice");
+            message.Text=setup!=""?"Linux 桌面集成未完成。":op=="host_probe"?"WHP 自检通过    AX = "+result.S("ax"):note;
+            if(setup!=""&&!check)MessageBox.Show(this,setup,"Violet · Linux 桌面集成",MessageBoxButton.OK,MessageBoxImage.Information);
         }catch(Exception e){message.Text="操作未完成";Error(e);}
         finally{pane.IsEnabled=true;busy=false;}
     }
@@ -320,7 +324,7 @@ partial class Shell:Window {
         try{Process.Start(new ProcessStartInfo(Path.Combine(RootPath,dir)){UseShellExecute=true});}catch(Exception e){Error(e);}
     }
     FrameworkElement Settings(){
-        var v=Col(Heading("设置",T("Violet   1.1.1",14,Muted)));
+        var v=Col(Heading("设置",T("Violet   1.1.2",14,Muted)));
         var close=new ComboBox{ItemsSource=new[]{"最小化到系统托盘","退出 Violet"},SelectedIndex=prefs.ExitOnClose?1:0,Width=202,VerticalAlignment=VerticalAlignment.Center};
         close.SelectionChanged+=(s,e)=>{prefs.ExitOnClose=close.SelectedIndex==1;SavePreferences();};
         v.Children.Add(T("窗口与操作",17,Ink,true).Space(0,0,0,10));
@@ -335,7 +339,7 @@ partial class Shell:Window {
             var s=state.Obj("host").S(pair);
             v.Children.Add(Box(Pair(T(pair.ToUpperInvariant(),15,Ink,true),T(s==""?"未配置":s,14,Muted),120),White,10,15).Space(0,0,0,8));
         }
-        v.Children.Add(Box(Pair(Col(T("内嵌显示",16,Ink,true),T((prefs.Light?"轻量 16 位":prefs.DemandFrames?"兼容模式":prefs.Compact?"Android 13 · 长边 960":"Android 13 · 自适应高清")+"    ·    "+(prefs.Limit==0?"不限帧率":prefs.Limit+" 帧 / 秒"),13,Muted).Space(0,4,0,0)),Btn("显示设置",DisplayOptions,"\uE7F4")),White,10,15));
+        v.Children.Add(Box(Pair(Col(T("内嵌显示",16,Ink,true),T((prefs.Light?"轻量 16 位":prefs.DemandFrames?"兼容模式":prefs.Compact?"Android 13 · 长边 960":prefs.FullStream?"Android 13 · 原始分辨率":"Android 13 · 长边 1280")+"    ·    "+(prefs.Limit==0?"不限帧率":prefs.Limit+" 帧 / 秒"),13,Muted).Space(0,4,0,0)),Btn("显示设置",DisplayOptions,"\uE7F4")),White,10,15));
         v.Children.Add(T("本地工作区",18,Ink,true).Space(0,22,0,8));v.Children.Add(T(RootPath,14,Muted));
         v.Children.Add(Row(Btn("打开镜像目录",()=>Folder("images")),Btn("截图目录",()=>Folder("screens")).Space(10,0,10,0),Btn("录制目录",()=>{Directory.CreateDirectory(Path.Combine(RootPath,"recordings"));Folder("recordings");}).Space(0,0,10,0)).Space(0,18,0,12));
         v.Children.Add(T("运行窗口 → 文件互通，传文件夹或复制文本。Ctrl + Shift + V 预览并替换 Android 输入框文字。",14,Muted).Space(0,12,0,6));

@@ -15,6 +15,10 @@ partial class Shell {
         return CoverIndex(image,false,false)==0;
     }
     bool Alpine(string n){return Vms.Obj(n).S("alpine")=="True";}
+    bool LinuxFiles(string n){
+        var vm=Vms.Obj(n);
+        return vm.S("kind")=="linux"&&vm.S("desktop_files")=="True"&&vm.S("desktop_setup")=="ready";
+    }
     Image screen;
     WindowState previous;
     Panel screenHost;
@@ -158,7 +162,7 @@ partial class Shell {
             if(editing){
                 actions.IsEnabled=false;
                 EnableInstanceDrag(card,()=>dragging,id=>dragging=id);
-            }else if(!Paused(n)&&(Persistent(n)||(live&&Alpine(n))))AcceptFile(card,n);
+            }else if(!Paused(n)&&(Persistent(n)||(live&&(Alpine(n)||LinuxFiles(n)))))AcceptFile(card,n);
             cards.Children.Add(card);
         }
         if(cards.Children.Count==0)return StackTop(head,Welcome());
@@ -211,7 +215,7 @@ partial class Shell {
         performancePanel.Margin=new Thickness(12);performancePanel.IsHitTestVisible=false;
         performancePanel.Visibility=showPerformance?Visibility.Visible:Visibility.Collapsed;
         Panel.SetZIndex(performancePanel,1);viewport.Children.Add(performancePanel);
-        if(!Paused(n)&&(Persistent(n)||Alpine(n)))AcceptFile(host,n);
+        if(!Paused(n)&&(Persistent(n)||Alpine(n)||LinuxFiles(n)))AcceptFile(host,n);
         var layout=ConsoleLayout(n,title,host);
         displayBirth=run.S("born");displayName=n;
         if(inTray||WindowState==WindowState.Minimized)sleepingDisplay=true;
@@ -233,12 +237,29 @@ partial class Shell {
         image.LostKeyboardFocus+=(s,e)=>{if(image==screen)ReleaseCursor();};
         image.SizeChanged+=(s,e)=>{if(image==screen)ReleaseCursor();};
         metrics.Text=performanceText.Text="正在连接画面…";
-        bool virgl=Vms.Obj(n).S("gpu")=="True";
+        var vm=Vms.Obj(n);
+        bool android=Persistent(n);
+        bool virgl=vm.S("gpu")=="True";
         bool demand=prefs.DemandFrames||compatibility;
-        bool direct=!virgl&&!prefs.Light&&!demand&&Persistent(n)&&Vms.Obj(n).S("iso").ToLowerInvariant().Contains("bliss-v16.");
+        bool direct=!virgl&&!prefs.Light&&!demand&&android&&vm.S("iso").ToLowerInvariant().Contains("bliss-v16.");
+        var run=vm.Obj("run");
+        var birth=run.S("born");
+        var diskId=DiskId(n);
+        bool share=ClipboardEnabled(vm,android)&&diskId!=""&&birth!=""&&(android||vm.S("kind")=="linux"&&!Alpine(n));
+        Func<string,string> clip=null;
+        if(share){
+            var op=android?"android_clipboard_":"linux_clipboard_";
+            clip=value=>{
+                var args=new Map{{"name",n},{"if_birth",birth},{"if_disk_id",diskId}};
+                if(value==null)return Bridge.Call(op+"get",args,n).S("text");
+                args["text"]=value;
+                Bridge.Call(op+"set",args,n);
+                return "";
+            };
+        }
         viewer=new Viewer(image,n,err=>{
             if(image!=screen)return;
-            if(allowRetry&&SameDisplay(state))ReconnectDisplay(true);
+            if(allowRetry&&SameDisplay(state))ReconnectDisplay(true,!virgl&&!direct);
             else if(!demand&&!prefs.Light&&(direct||virgl)&&SameDisplay(state))ReconnectDisplay(true,true);
             else DisplayFailed(err);
         },prefs.Light,prefs.Limit,label=>{
@@ -250,7 +271,9 @@ partial class Shell {
             image.IsEnabled=!Paused(n);
             StartMapping();
             if(focus&&IsActive)image.Focus();
-        });
+        },clip,android,note=>{
+            if(image==screen&&recording==null)message.Text=note;
+        },!prefs.FullStream&&run.S("balanced_stream")=="True",!compatibility);
     }
     void DisplayFailed(string err){
         StopMapping();

@@ -40,7 +40,7 @@ fn sync_channel(reader: impl Read, marker: &[u8]) -> Result<()> {
     bail!("display synchronization failed")
 }
 // Refuse unexpected dimensions before allocating or forwarding any guest pixels.
-fn stream_size(reader: &mut impl Read, compact: bool) -> Result<(u32, u32)> {
+fn stream_size(reader: &mut impl Read, request: u8) -> Result<(u32, u32)> {
     let mut line = [0u8; 10];
     for n in 0..line.len() {
         reader.read_exact(&mut line[n..=n])?;
@@ -49,10 +49,10 @@ fn stream_size(reader: &mut impl Read, compact: bool) -> Result<(u32, u32)> {
                 .split_once('x')
                 .context("missing RGB dimensions")?;
             let size = (w.parse::<u32>()?, h.parse::<u32>()?);
-            let approved: &[(u32, u32)] = if compact {
-                &[(960, 600), (600, 960), (540, 960), (960, 540)]
-            } else {
-                &[
+            let approved: &[(u32, u32)] = match request {
+                7 => &[(960, 600), (600, 960), (540, 960), (960, 540)],
+                8 => &[(1280, 800), (800, 1280), (720, 1280), (1280, 720)],
+                _ => &[
                     (1280, 800),
                     (800, 1280),
                     (720, 1280),
@@ -65,7 +65,7 @@ fn stream_size(reader: &mut impl Read, compact: bool) -> Result<(u32, u32)> {
                     (1600, 2560),
                     (3840, 2160),
                     (2160, 3840),
-                ]
+                ],
             };
             ensure!(approved.contains(&size), "unsupported stream size");
             return Ok(size);
@@ -91,13 +91,21 @@ pub fn stream(i: &Instance) -> Result<()> {
     let mut pixels = Vec::new();
     let mut req = [0u8; 1];
     while input.read_exact(&mut req).is_ok() {
-        if matches!(req[0], 3 | 5 | 6 | 7) {
+        if req[0] == 8 && !i.run.as_ref().is_some_and(|r| r.balanced_stream) {
+            req[0] = 6;
+        }
+        if matches!(req[0], 3 | 5..=8) {
             // 3 and 5 keep the fixed-size headerless protocol for existing callers.
             let compact = matches!(req[0], 5 | 7);
             let adaptive = req[0] >= 6;
             let (w, h) = if adaptive {
-                s.write_all(if compact { b"smooth\n" } else { b"adaptive\n" })?;
-                stream_size(&mut s, compact)?
+                s.set_read_timeout(Some(Duration::from_secs(8)))?;
+                s.write_all(match req[0] {
+                    7 => b"smooth\n",
+                    8 => b"balanced\n",
+                    _ => b"adaptive\n",
+                })?;
+                stream_size(&mut s, req[0])?
             } else {
                 s.write_all(if compact { b"compact\n" } else { b"stream\n" })?;
                 if compact { (960, 600) } else { (1280, 800) }
@@ -190,7 +198,10 @@ mod tests {
         ] {
             let input = format!("{w}x{h}\nRGB");
             let mut src = input.as_bytes();
-            assert_eq!(stream_size(&mut src, compact).unwrap(), (w, h));
+            assert_eq!(
+                stream_size(&mut src, if compact { 7 } else { 6 }).unwrap(),
+                (w, h)
+            );
             assert_eq!(src, b"RGB");
         }
         for input in [
@@ -202,15 +213,22 @@ mod tests {
             "NaNx800\n",
             "123456789012",
         ] {
-            assert!(stream_size(&mut input.as_bytes(), false).is_err());
+            assert!(stream_size(&mut input.as_bytes(), 6).is_err());
         }
     }
     #[test]
     fn compact_stream_never_accepts_oversize_frames() {
         for header in ["3840x2160\n", "2560x1440\n", "8192x8192\n", "1920x1080\n"] {
-            assert!(stream_size(&mut header.as_bytes(), true).is_err());
+            assert!(stream_size(&mut header.as_bytes(), 7).is_err());
+            assert!(stream_size(&mut header.as_bytes(), 8).is_err());
         }
-        assert!(stream_size(&mut "3840x2161\n".as_bytes(), false).is_err());
+        assert!(stream_size(&mut "3840x2161\n".as_bytes(), 6).is_err());
+        for (w, h) in [(1280, 720), (720, 1280), (1280, 800), (800, 1280)] {
+            let data = format!("{w}x{h}\nRGB");
+            let mut input = data.as_bytes();
+            assert_eq!(stream_size(&mut input, 8).unwrap(), (w, h));
+            assert_eq!(input, b"RGB");
+        }
     }
     #[test]
     fn bounded_frames() {

@@ -16,9 +16,13 @@ pub(crate) struct Run {
     pub embedded: bool,
     #[serde(default)]
     pub paused: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub balanced_stream: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cold_restart: bool,
     pub(crate) born: u64,
     #[serde(default)]
-    monitor: Option<String>,
+    pub(crate) monitor: Option<String>,
     #[serde(default)]
     ssh: Option<Ssh>,
 }
@@ -61,6 +65,9 @@ fn exe(key: &str, relative: &str) -> Option<PathBuf> {
 }
 fn qemu() -> Option<PathBuf> {
     exe("VIOLET_QEMU", r"qemu\qemu-system-x86_64.exe")
+}
+pub fn can_prepare_linux() -> bool {
+    qemu().is_some() && whp::available()
 }
 fn emulator() -> Option<PathBuf> {
     exe("VIOLET_EMULATOR", r"emulator\emulator.exe")
@@ -139,6 +146,8 @@ pub fn identify(child: &Child, ssh: Option<Ssh>, monitor: Option<String>) -> Res
         pid: child.id(),
         embedded: false,
         paused: false,
+        balanced_stream: false,
+        cold_restart: false,
         monitor,
         ssh,
         born: process_birth(child.id())?.context("engine exited")?,
@@ -154,7 +163,7 @@ pub fn plan(store: &Store, s: &State, n: &str, i: &Instance, interactive: bool) 
     } else {
         None
     };
-    if !whp::available() {
+    if !i.linux_compatibility && !whp::available() {
         missing.push("WHP".into());
     }
     let mut monitor = None;
@@ -191,7 +200,12 @@ pub fn plan(store: &Store, s: &State, n: &str, i: &Instance, interactive: bool) 
             "-name".into(),
             format!("Violet-{n}"),
             "-accel".into(),
-            "whpx".into(),
+            if i.linux_compatibility {
+                "tcg,thread=multi"
+            } else {
+                "whpx"
+            }
+            .into(),
             "-smp".into(),
             i.cpu.to_string(),
             "-m".into(),
@@ -215,6 +229,11 @@ pub fn plan(store: &Store, s: &State, n: &str, i: &Instance, interactive: bool) 
             "-device".into(),
             "usb-tablet".into(),
         ];
+        // On older WHPX engines the guest boot argument is also needed. Newer
+        // engines honor these per-VM CPU feature overrides directly.
+        if i.linux_compatibility || i.fedora_whpx {
+            args.extend(["-cpu".into(), "max,cet-ss=off,cet-ibt=off".into()]);
+        }
         if i.audio {
             args.extend(
                 [
@@ -233,6 +252,15 @@ pub fn plan(store: &Store, s: &State, n: &str, i: &Instance, interactive: bool) 
             );
         }
         if i.kind == "linux" {
+            let disk_thread = if boot::generic(i) {
+                args.extend([
+                    "-object".into(),
+                    "iothread,id=violetdisk,poll-max-ns=0".into(),
+                ]);
+                ",iothread=violetdisk"
+            } else {
+                ""
+            };
             // Use a paravirtualized 2D adapter for the catalog desktop profiles.
             // Keep unknown installers and managed consoles on the legacy path.
             let desktop = i
@@ -260,7 +288,10 @@ pub fn plan(store: &Store, s: &State, n: &str, i: &Instance, interactive: bool) 
                         drive(&path)
                     ),
                     "-device".into(),
-                    format!("virtio-blk-pci,drive={drive_id},serial={}", &v.id[..18]),
+                    format!(
+                        "virtio-blk-pci,drive={drive_id},serial={}{disk_thread}",
+                        &v.id[..18]
+                    ),
                 ]);
             }
         } else {
@@ -358,6 +389,11 @@ pub fn start(
     display: &str,
 ) -> Result<(Child, Option<Ssh>, Option<String>)> {
     let mut spec = plan(store, s, n, i, true)?;
+    if boot::cold_restart(i, display) {
+        // WHPX can pause on an in-process CPU reset. The desktop
+        // relaunches the instance on QMP's guest-reset shutdown event.
+        spec.args.push("-no-reboot".into());
+    }
     ensure!(
         spec.missing.is_empty(),
         "missing: {}",
@@ -416,6 +452,35 @@ pub fn start(
     } else {
         None
     };
+    let clip = display == "embedded" && boot::generic(i) && i.desktop_clipboard == Some(true);
+    let files = linux_desktop::files_enabled(i);
+    if clip || files {
+        let id = spec.monitor.as_deref().context("missing Linux monitor")?;
+        spec.args
+            .extend(["-device".into(), "virtio-serial-pci".into()]);
+        if clip {
+            spec.args.extend([
+                "-chardev".into(),
+                format!(
+                    "socket,id=violetclipboard,path={},server=on,wait=off",
+                    drive(&clipboard::path(id)?)
+                ),
+                "-device".into(),
+                "virtserialport,chardev=violetclipboard,name=org.violet.clipboard".into(),
+            ]);
+        }
+        if files {
+            spec.args.extend([
+                "-chardev".into(),
+                format!(
+                    "socket,id=violetfiles,path={},server=on,wait=off",
+                    drive(&agent::agent_path(id)?)
+                ),
+                "-device".into(),
+                "virtserialport,chardev=violetfiles,name=org.violet.files".into(),
+            ]);
+        }
+    }
     if display == "embedded" {
         let id = spec
             .monitor
@@ -661,6 +726,13 @@ pub fn stats(i: &Instance) -> Result<Value> {
     let mut sample = sample_process(run)?;
     sample["status"] = status;
     Ok(sample)
+}
+pub fn observed_pause(i: &Instance) -> Option<bool> {
+    match monitor(i).ok()?.call("query-status", json!({})).ok()?["status"].as_str()? {
+        "running" => Some(false),
+        "paused" => Some(true),
+        _ => None,
+    }
 }
 fn sample_process(run: &Run) -> Result<Value> {
     use windows_sys::Win32::System::ProcessStatus::{

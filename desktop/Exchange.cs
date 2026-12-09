@@ -97,7 +97,7 @@ partial class Shell {
         if(files.Length<1||files.Length>64||files.Any(p=>!File.Exists(p))){
             message.Text="每次可发送 1 至 64 个普通文件，不支持文件夹。";return;
         }
-        if(!Confirm("发送 "+files.Length+" 个文件到 "+name+" 的 "+(Alpine(name)?"/root/Violet":"下载目录")+"？\n\n"+
+        if(!Confirm("发送 "+files.Length+" 个文件到 "+name+" 的 "+(LinuxFiles(name)?"~/Violet/Shared":Alpine(name)?"/root/Violet":"下载目录")+"？\n\n"+
             String.Join("\n",files.Take(7).Select(Path.GetFileName))+(files.Length>7?"\n…":"")))return;
         TransferFiles(name,files,false,false);
     }
@@ -143,7 +143,7 @@ partial class Shell {
             List<CheckBox> rows;CheckBox keep;TextBox manual;
             var f=FileDialog(name,paths,out rows,out keep,out manual);
             if(rows.Count==1)rows[0].IsChecked=true;
-            manual.ToolTip=Alpine(name)?"/root/Violet/…":"/sdcard/Download/…";
+            manual.ToolTip=LinuxFiles(name)?"/Violet/Shared/…":Alpine(name)?"/root/Violet/…":"/sdcard/Download/…";
             if(f.ShowDialog()!=true)return;
             var selected=rows.Where(c=>c.IsChecked==true).Select(c=>(string)c.Tag).Concat(new[]{manual.Text.Trim()}).Where(path=>path.Length!=0).Distinct().ToArray();
             if(selected.Length==0){message.Text="未选择文件。";return;}

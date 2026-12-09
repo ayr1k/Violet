@@ -40,6 +40,9 @@ fn tool(name: &str, desc: &str, fields: &str) -> Value {
             "graphics" => json!({"type":"string","enum":["software","virgl"]}),
             "audio" => json!({"type":"string","enum":["off","dsound","dsound-buffered"]}),
             "network" => json!({"type":"string","enum":["offline","nat"]}),
+            "linux_cpu" => json!({"type":"string","enum":["whpx","fedora_whpx","compatibility"]}),
+            "clipboard" => json!({"type":"string","enum":["off","shared"]}),
+            "linux_files" => json!({"type":"string","enum":["off","shared"]}),
             "preset" => {
                 json!({"type":"string","enum":["native","phone","tablet","desktop","phone_fhd","fhd","qhd","tablet_qhd","uhd"]})
             }
@@ -86,8 +89,8 @@ pub fn tools() -> Vec<Value> {
         ),
         tool(
             "inventory",
-            "List local instances, volumes, media and engine readiness.",
-            "",
+            "List local instances, volumes, media and engine readiness. Optionally read the live pause state of one named instance.",
+            "name?",
         ),
         tool(
             "state_recover",
@@ -242,12 +245,22 @@ pub fn tools() -> Vec<Value> {
         tool(
             "android_clipboard_get",
             "Read plain text from the Android clipboard once. CLI only.",
-            "name if_disk_id?",
+            "name if_disk_id? if_birth?",
         ),
         tool(
             "android_clipboard_set",
             "Write plain text to the Android clipboard once. CLI only.",
-            "name text if_disk_id?",
+            "name text if_disk_id? if_birth?",
+        ),
+        tool(
+            "linux_clipboard_get",
+            "Read plain text from the logged-in Linux desktop. Desktop/CLI only.",
+            "name if_disk_id if_birth",
+        ),
+        tool(
+            "linux_clipboard_set",
+            "Write plain text to the logged-in Linux desktop. Desktop/CLI only.",
+            "name text if_disk_id if_birth",
         ),
         tool(
             "guest_files",
@@ -327,7 +340,7 @@ pub fn tools() -> Vec<Value> {
         tool(
             "instance_settings",
             "Atomically save all stopped VM settings. Desktop/CLI only.",
-            "name cpu memory_mib audio? graphics? linux_video? network? forwards? iso? if_disk_id? media_mode? boot_order? next_boot? after_install?",
+            "name cpu memory_mib audio? graphics? linux_video? linux_cpu? clipboard? linux_files? network? forwards? iso? if_disk_id? media_mode? boot_order? next_boot? after_install?",
         ),
         tool(
             "instance_configure",
@@ -502,6 +515,8 @@ fn allowed(op: &str) -> bool {
         | "linux_network"
         | "android_network"
         | "android_clipboard_get"
+        | "linux_clipboard_get"
+        | "linux_clipboard_set"
         | "android_clipboard_set" => false,
         "app_open" | "app_foreground" | "app_wait" | "app_info" | "apk_install_set"
         | "guest_share_list" | "guest_share_push" | "guest_wait" | "guest_files"

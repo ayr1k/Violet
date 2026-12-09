@@ -23,6 +23,7 @@ partial class Shell {
         }
     }
     readonly Dictionary<string,Process> bootWatchers=new Dictionary<string,Process>();
+    readonly Dictionary<string,string> fedoraRestartWatchers=new Dictionary<string,string>();
     readonly HashSet<string> shownReviews=new HashSet<string>();
     bool bootQueued,reviewOpen;
     static void StopWatcher(Process p){
@@ -31,6 +32,7 @@ partial class Shell {
     void StopBootWatchers(){
         foreach(var p in bootWatchers.Values.ToArray())StopWatcher(p);
         bootWatchers.Clear();
+        fedoraRestartWatchers.Clear();
     }
     void QueueBootCheck(){
         if(check||bootQueued||!IsLoaded||exitApproved||exiting)return;
@@ -44,12 +46,14 @@ partial class Shell {
                 var vm=Vms.Obj(n);
                 string id=DiskId(n)+"|"+vm.S("iso");
                 if(BootStage(n)=="pending"&&vm.Obj("boot").S("next")=="auto")pending[id]=n;
-                if(!Running(n)||BootStage(n)!="installing")continue;
-                string birth=vm.Obj("run").S("born"),key=id+"|"+birth;
+                var run=vm.Obj("run");
+                bool coldRestart=run.S("cold_restart")=="True";
+                if(run==null||(BootStage(n)!="installing"&&!coldRestart))continue;
+                string birth=run.S("born"),key=id+"|"+birth;
                 watching.Add(key);
-                if(!bootWatchers.ContainsKey(key))WatchBoot(key,n,birth);
+                if(!bootWatchers.ContainsKey(key))WatchBoot(key,n,birth,coldRestart);
             }
-            foreach(string key in bootWatchers.Keys.Where(k=>!watching.Contains(k)).ToArray()){
+            foreach(string key in bootWatchers.Keys.Where(k=>!watching.Contains(k)&&!fedoraRestartWatchers.ContainsValue(k)).ToArray()){
                 StopWatcher(bootWatchers[key]);bootWatchers.Remove(key);
             }
             shownReviews.RemoveWhere(k=>!pending.ContainsKey(k));
@@ -63,24 +67,49 @@ partial class Shell {
             }
         }));
     }
-    async void WatchBoot(string key,string n,string birth){
+    async void WatchBoot(string key,string n,string birth,bool coldRestart){
         Process p=null;
+        string disk=DiskId(n);
+        bool refreshOnExit=coldRestart;
         try{
             p=Bridge.Start("watch-boot "+n+" "+birth);
             bootWatchers[key]=p;
+            if(coldRestart)fedoraRestartWatchers[disk]=key;
             p.StandardInput.Close();
             var err=p.StandardError.ReadToEndAsync();
             var result=await p.StandardOutput.ReadToEndAsync();
             await err;
             if(result.Trim()=="review"&&!exiting&&!exitApproved&&IsLoaded)Refresh(true);
+            if(result.Trim()=="fedora-restart"&&!exiting&&!exitApproved&&IsLoaded){
+                refreshOnExit=true;
+                for(int i=0;i<24&&!exiting&&!exitApproved;i++){
+                    var inventory=await Task.Run(()=>Bridge.Call("inventory"));
+                    var vm=inventory.Obj("instances").Obj(n);
+                    if(vm==null||inventory.Obj("volumes").Obj(n+"-os").S("id")!=disk)break;
+                    if(vm.Obj("run")==null){
+                        if(vm.Obj("boot").S("stage")=="installed"){
+                            var started=await Task.Run(()=>Bridge.Call("instance_start",new{name=n,display="embedded",if_disk_id=disk}));
+                            if(started.S("linux_setup_notice")!="")
+                                message.Text="Fedora 桌面集成未完成 · "+started.S("linux_setup_notice");
+                        }
+                        break;
+                    }
+                    if(vm.Obj("run").S("born")!=birth)break;
+                    await Task.Delay(200);
+                }
+            }
         }catch(Exception e){
             if(!exitApproved&&!exiting&&page==1&&active==n)message.Text="安装检测暂不可用 · "+e.Message;
         }finally{
             Process current;
+            string watcher;
+            if(fedoraRestartWatchers.TryGetValue(disk,out watcher)&&watcher==key)
+                fedoraRestartWatchers.Remove(disk);
             if(p!=null){
                 if(bootWatchers.TryGetValue(key,out current)&&current==p)bootWatchers.Remove(key);
                 p.Dispose();
             }
+            if(refreshOnExit&&!exiting&&!exitApproved&&IsLoaded)Refresh(true);
         }
     }
     Map OpticalArgs(string n,string operation){

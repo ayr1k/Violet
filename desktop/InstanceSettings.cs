@@ -5,6 +5,10 @@ using System.Windows.Controls;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 
 partial class Shell {
+    static bool ClipboardEnabled(Map instance,bool android){
+        var value=instance.S("desktop_clipboard");
+        return value=="True"||(value==""&&android);
+    }
     static ComboBox Choice(string[] choices,int index){
         return new ComboBox{ItemsSource=choices,SelectedIndex=index,MinWidth=122};
     }
@@ -54,8 +58,43 @@ partial class Shell {
         var video=Choice(new[]{"自动 · 根据镜像选择","VirtIO · 半虚拟化显示","标准 VGA · 兼容模式"},
             vm.S("virtio_video")=="True"?1:vm.S("virtio_video")=="False"?2:0);
         if(removable)hardware.Children.Add(SettingField("Linux 显示适配器",video).Space(0,12,0,0));
+        var linuxCpu=Choice(new[]{"硬件加速 · WHPX","Fedora 快速兼容 · WHPX","应急启动 · 软件模拟"},
+            vm.S("linux_compatibility")=="True"?2:vm.S("fedora_whpx")=="True"?1:0);
+        if(removable){
+            linuxCpu.ToolTip="Violet 会为已安装的 Fedora 自动准备快速兼容。软件模拟适合临时应急。";
+            hardware.Children.Add(SettingField("Linux CPU 模式",linuxCpu).Space(0,12,0,0));
+        }
         hardware.IsEnabled=!live;
+        var clip=Choice(new[]{"关闭","与 Windows 共享纯文本"},ClipboardEnabled(vm,android)?1:0);
+        if(removable||android){
+            clip.IsEnabled=!live;
+            var hint=T(android?"在实例窗口内使用 Ctrl+C、Ctrl+X 或 Ctrl+V。":
+                "Violet 会在下次启动已安装的系统时准备剪贴板。Linux 终端也支持 Ctrl+Shift+C 和 Ctrl+Shift+V。",13,Muted);
+            hint.TextWrapping=TextWrapping.Wrap;
+            hardware.Children.Add(SettingField("共享剪贴板",Col(clip,hint)).Space(0,12,0,0));
+        }
+        var linuxFiles=Choice(new[]{"关闭","启用"},vm.S("desktop_files")=="True"?1:0);
+        if(removable){
+            var hint=T("启动后在 ~/Violet/Shared 中交换文件。可拖入文件，或使用实例工具栏发送和取回。",13,Muted);
+            hint.TextWrapping=TextWrapping.Wrap;
+            hardware.Children.Add(SettingField("Linux 文件互通",Col(linuxFiles,hint)).Space(0,12,0,0));
+            if(vm.S("desktop_setup").StartsWith("unsupported",StringComparison.Ordinal)){
+                var unavailable=T("上次未完成 Linux 桌面集成。可在 Violet 数据目录的 logs 中查看 linux-setup-"+id+".log。",13,Muted);
+                unavailable.TextWrapping=TextWrapping.Wrap;
+                hardware.Children.Add(unavailable.Space(0,8,0,0));
+            }
+        }
         f.Add(SettingGroup("硬件",hardware));
+        if(removable){
+            f.Add(Btn("Fedora 兼容设置",()=>{
+                var setup=new Form(this,"Fedora 快速兼容","完成"){Width=570};
+                if(!check)setup.Owner=f;
+                setup.Hint("在 Fedora 的终端运行下面的启用命令。关机后将 CPU 模式改为 Fedora 快速兼容，再重新启动。它会保留 WHPX，仅关闭这台 Fedora 客户机的用户态 Shadow Stack。");
+                setup.Add(SettingField("启用",new TextBox{Text="sudo grubby --update-kernel=ALL --args=nousershstk",IsReadOnly=true}));
+                setup.Add(SettingField("恢复默认",new TextBox{Text="sudo grubby --update-kernel=ALL --remove-args=nousershstk",IsReadOnly=true}).Space(0,10,0,0));
+                setup.ShowDialog();
+            }).Space(0,10,0,0));
+        }
         var network=Choice(new[]{"离线","NAT 网络"},vm.S("nat")=="True"?1:0);
         var ports=new TextBox{Text=vm.S("forwards")};
         if(alpine||android){
@@ -109,6 +148,7 @@ partial class Shell {
             if(diskId!="")args["if_disk_id"]=diskId;
             if(qemu)args["audio"]=new[]{"off","dsound","dsound-buffered"}[sound.SelectedIndex];
             if(bliss)args["graphics"]=gpu.SelectedIndex==1?"virgl":"software";
+            if(removable||android)args["clipboard"]=clip.SelectedIndex==1?"shared":"off";
             if(alpine||android)args["network"]=network.SelectedIndex==1?"nat":"offline";
             if(alpine)args["forwards"]=network.SelectedIndex==1?ports.Text.Trim():"";
             if(removable){
@@ -119,6 +159,8 @@ partial class Shell {
                 args["boot_order"]=mounted?DeviceCode(order.SelectedIndex):"auto";
                 args["next_boot"]=mounted?DeviceCode(once.SelectedIndex):"auto";
                 args["linux_video"]=new[]{"auto","virtio","std"}[video.SelectedIndex];
+                args["linux_cpu"]=new[]{"whpx","fedora_whpx","compatibility"}[linuxCpu.SelectedIndex];
+                args["linux_files"]=linuxFiles.SelectedIndex==1?"shared":"off";
             }
             return args;
         };

@@ -10,7 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Text;
 using System.Collections.Generic;
 
-// RFB 3.8 over an instance-scoped Windows AF_UNIX stream. No TCP listener or clipboard.
+// RFB 3.8 over an instance-scoped Windows AF_UNIX stream. No TCP listener.
 sealed partial class Viewer : IDisposable {
     readonly Process pipe,mouse;
     readonly Stream pointer;
@@ -23,7 +23,7 @@ sealed partial class Viewer : IDisposable {
     readonly HashSet<uint> keys=new HashSet<uint>();
     volatile int w,h;
     readonly int bpp,limit;
-    readonly bool gpu,compact;
+    readonly bool gpu,compact,balanced,hextile;
     readonly string labelPrefix;
     // WPF can retain several outstanding bitmap locks, especially when occluded.
     // Extra surfaces are allocated on contention only. There is still one waiting
@@ -134,15 +134,21 @@ sealed partial class Viewer : IDisposable {
     System.Windows.Threading.DispatcherTimer regionRetry;
     void ApplyRegions(){
         lock(regionGate){
-            foreach(var t in tiles){
-                var a=t.Area;int stride=a.Width*bpp;
-                if(a.Width==w)Buffer.BlockCopy(pixels,t.Offset,previous,a.Y*stride,a.Height*stride);
-                else for(int y=0;y<a.Height;y++)
-                    Buffer.BlockCopy(pixels,t.Offset+y*stride,previous,((a.Y+y)*w+a.X)*bpp,stride);
-                if(fullUpload)continue;
-                dirtyBytes+=a.Height*stride;
-                if(dirty.Count>=64||dirtyBytes>=previous.Length/2){fullUpload=true;dirty.Clear();}
-                else dirty.Add(a);
+            if(tiles.Count==1&&tiles[0].Area.Width==w&&tiles[0].Area.Height==h){
+                var old=previous;
+                previous=pixels;pixels=old;
+                fullUpload=true;dirty.Clear();
+            }else{
+                foreach(var t in tiles){
+                    var a=t.Area;int stride=a.Width*bpp;
+                    if(a.Width==w)Buffer.BlockCopy(pixels,t.Offset,previous,a.Y*stride,a.Height*stride);
+                    else for(int y=0;y<a.Height;y++)
+                        Buffer.BlockCopy(pixels,t.Offset+y*stride,previous,((a.Y+y)*w+a.X)*bpp,stride);
+                    if(fullUpload)continue;
+                    dirtyBytes+=a.Height*stride;
+                    if(dirty.Count>=64||dirtyBytes>=w*h*bpp/2){fullUpload=true;dirty.Clear();}
+                    else dirty.Add(a);
+                }
             }
             if(regionPending){Interlocked.Increment(ref replaced);return;}
             regionPending=true;
@@ -190,7 +196,7 @@ sealed partial class Viewer : IDisposable {
         long arrived=ReceivedFrames,merged=ReplacedFrames;
         double rx=(arrived-lastReceived)/seconds,fps=(FrameNumber-lastShown)/seconds;
         double mib=Interlocked.Exchange(ref traffic,0)/(1048576.0*seconds);
-        string mode=bpp==3?(compact?"流畅":"连续"):gpu?"按需":"RFB";
+        string mode=bpp==3?(compact?"流畅":balanced?"均衡":"连续"):gpu?"按需":"RFB";
         string title=labelPrefix+mode+"   ·   "+w+" × "+h+"   ·   "+(bpp*8)+" 位";
         PerformanceText=title+string.Format("\n接收 {0:0.#}   ·   提交 {1:0.#} 帧/秒\n{2:0.0} MiB/s   ·   替换 {3} 帧   ·   等待 {4} 次",
             rx,fps,mib,merged-lastReplaced,LockMisses-lastMisses);
@@ -207,15 +213,18 @@ sealed partial class Viewer : IDisposable {
         else ApplyRegions();
         tiles.Clear();used=0;
     }
-    void Paint(int x,int y,int a,int b){
+    readonly RfbHextile hextileDecoder=new RfbHextile();
+    void Paint(int x,int y,int a,int b,bool tiled=false){
         int n=checked(a*b*bpp);
         if(n>pixels.Length-used){
             FlushPixels();
             if(n>pixels.Length)pixels=new byte[Math.Max(n,256*1024)];
         }
-        ReadInto(pixels,used,n);
+        int wire=n;
+        if(tiled)wire=hextileDecoder.Read(input,pixels,used,a,b,bpp);
+        else ReadInto(pixels,used,n);
         tiles.Add(new Tile{Area=new Int32Rect(x,y,a,b),Offset=used});
-        used+=n;Interlocked.Add(ref traffic,n);
+        used+=n;Interlocked.Add(ref traffic,wire);
         if(tiles.Count==512)FlushPixels();
     }
     byte buttons;
@@ -226,7 +235,10 @@ sealed partial class Viewer : IDisposable {
         ReleaseInput();bindings=profile==null?null:new KeyDriver(profile,width,height,SendPointer);
     }
     internal void ReleaseInput(){
+        clipboardEpoch++;
+        clipboardKeys.Clear();
         lock(pointerLock){
+            capturedClipboardKeys.Clear();
             if(capturedKeys.Release(moves))Monitor.Pulse(pointerLock);
         }
         if(bindings!=null)bindings.Cancel();
@@ -252,11 +264,16 @@ sealed partial class Viewer : IDisposable {
         if(down)mappedMouse.Add(button);
         return true;
     }
-    public Viewer(Image view,string name,Action<string> fail,bool light,int fps,Action<string> metrics,bool virgl,bool demand,bool compactMode=false,bool direct=false,Action onFirstFrame=null) {
+    public Viewer(Image view,string name,Action<string> fail,bool light,int fps,Action<string> metrics,bool virgl,bool demand,bool compactMode=false,bool direct=false,Action onFirstFrame=null,Func<string,string> exchangeClipboard=null,bool androidClipboard=false,Action<string> clipboardStatus=null,bool balancedMode=false,bool tiledRfb=true) {
+        this.exchangeClipboard=exchangeClipboard;
+        this.androidClipboard=androidClipboard;
+        this.clipboardStatus=clipboardStatus;
         firstFrame=onFirstFrame;
         stats.Tick+=SampleRates;
         gpu=virgl||direct;
         compact=compactMode&&!demand&&!light;
+        balanced=balancedMode&&!compact&&!demand&&!light;
+        hextile=tiledRfb;
         labelPrefix=virgl?"VirGL   ·   ":direct?"Android   ·   ":"";
         bpp=light?2:gpu&&!demand?3:4;limit=fps;report=metrics;
         surface=view; fault=fail;
@@ -333,7 +350,7 @@ sealed partial class Viewer : IDisposable {
     void ReadAndroid(){
         UI(()=>report(labelPrefix+"正在等待 Android 桌面就绪，首次启动可能需要几分钟…"));
         if(bpp==3){
-            Send((byte)(compact?7:6));
+            Send((byte)(compact?7:balanced?8:6));
             var bounds=Read(8);
             Size(BitConverter.ToInt32(bounds,0),BitConverter.ToInt32(bounds,4));
             if(disposed)return;
@@ -380,7 +397,9 @@ sealed partial class Viewer : IDisposable {
             Send(1);Size(U16(),U16());Read(16);Read(I32());
             if(bpp==2)Send(0,0,0,0,16,16,0,1,0,31,0,63,0,31,11,5,0,0,0,0);
             else Send(0,0,0,0,32,24,0,1,0,255,0,255,0,255,16,8,0,0,0,0);
-            Send(2,0,0,2,0,0,0,0,255,255,255,33); // Raw, DesktopSize (-223)
+            // Prefer Hextile. Always support Raw and the DesktopSize pseudo-encoding.
+            if(hextile)Send(2,0,0,3,0,0,0,5,0,0,0,0,255,255,255,33);
+            else Send(2,0,0,2,0,0,0,0,255,255,255,33);
             bool incremental=false;
             while(!disposed) {
                 long start=clock.ElapsedTicks;
@@ -396,9 +415,9 @@ sealed partial class Viewer : IDisposable {
                 for(int j=0;j<count;j++) {
                     int x=U16(),y=U16(),a=U16(),b=U16(),enc=I32();
                     if(enc==-223){Size(a,b);incremental=false;continue;}
-                    if(enc!=0||x+a>w||y+b>h)throw new InvalidDataException("Invalid display rectangle");
+                    if((enc!=0&&(enc!=5||!hextile))||x+a>w||y+b>h)throw new InvalidDataException("Invalid display rectangle");
                     if(a*b==0)continue;
-                    Paint(x,y,a,b);
+                    Paint(x,y,a,b,enc==5);
                 }
                 FlushPixels();
                 ThrottleRequest(start);
@@ -494,6 +513,7 @@ sealed partial class Viewer : IDisposable {
     internal void CapturedScan(byte scan,bool down){
         lock(pointerLock){
             if(closing||disposed||!ready||scan==0)return;
+            if(CapturedClipboardKey(scan,down))return;
             if(capturedKeys.Queue(moves,scan,down))Monitor.Pulse(pointerLock);
         }
     }
@@ -509,6 +529,7 @@ sealed partial class Viewer : IDisposable {
     void KeyEvent(KeyEventArgs e,bool down){
         var key=e.Key==Key.System?e.SystemKey:e.Key;
         if(BindKey(key,down,e.IsRepeat)){e.Handled=true;return;}
+        if(ClipboardKey(key,down,e.IsRepeat)){e.Handled=true;return;}
         uint k=gpu?Scan(key):Symbol(key);
         if(k==0)return;
         if(down)keys.Add(k);else if(!keys.Remove(k))return;

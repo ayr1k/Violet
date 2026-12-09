@@ -19,6 +19,7 @@ partial class Shell {
         public List<string> InstanceOrder {get;set;}
         public bool Light {get;set;}
         public bool Compact {get;set;}
+        public bool FullStream {get;set;}
         public string VioPath {get;set;}
         public string VioDigest {get;set;}
         public string UpdateSource {get;set;}
@@ -55,8 +56,9 @@ partial class Shell {
         var f=new Form(this,"内嵌显示");
         var quality=f.Pick("像素格式",new[]{"标准 · 默认 32 位，Android 13 连续显示为 24 位","轻量 · 16 位 RGB565"});
         quality.SelectedIndex=prefs.Light?1:0;
-        var stream=f.Pick("Android 13 画面传输",new[]{"连续显示 · 高清预设最高 4K","流畅 · 长边 960，自适应横竖屏","兼容 · 按需取帧 / RFB"});
-        stream.SelectedIndex=prefs.DemandFrames?2:prefs.Compact?1:0;
+        var stream=f.Pick("Android 13 画面传输",new[]{"均衡 · 长边最高 1280","流畅 · 长边最高 960","原始分辨率 · 最高 4K","兼容 · 按需取帧 / RFB"});
+        int source=prefs.DemandFrames?3:prefs.Compact?1:prefs.FullStream?2:0;
+        stream.SelectedIndex=source;
         stream.IsEnabled=!prefs.Light;
         quality.SelectionChanged+=(s,e)=>stream.IsEnabled=quality.SelectedIndex==0;
         var fps=f.Pick("显示帧率上限",new[]{"不限","30 帧 / 秒","60 帧 / 秒"});
@@ -65,10 +67,11 @@ partial class Shell {
         rate.SelectedIndex=Math.Max(0,Array.IndexOf(new[]{12,24,30},prefs.RecordingRate));
         f.Hint("轻量模式按需回传 16 位画面。切换显示时录制会保留原画幅，按比例居中。高帧率会增加 CPU 和磁盘占用。");
         if(f.ShowDialog()!=true)return;
-        bool changed=stream.SelectedIndex!=(prefs.DemandFrames?2:prefs.Compact?1:0)
+        bool changed=stream.SelectedIndex!=source
             ||prefs.Light!=(quality.SelectedIndex==1)||prefs.Limit!=new[]{0,30,60}[fps.SelectedIndex];
         prefs.RecordingRate=new[]{12,24,30}[rate.SelectedIndex];
-        prefs.DemandFrames=stream.SelectedIndex==2;
+        prefs.DemandFrames=stream.SelectedIndex==3;
+        prefs.FullStream=stream.SelectedIndex==2;
         prefs.Compact=stream.SelectedIndex==1;
         prefs.Light=quality.SelectedIndex==1;
         prefs.Limit=new[]{0,30,60}[fps.SelectedIndex];

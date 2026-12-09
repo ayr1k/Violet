@@ -15,7 +15,7 @@ partial class Shell {
     static List<string> DefaultToolbar(){return new List<string>{"back","home","recent","share","fullscreen"};}
     Action redrawTools;
     List<ConsoleTool> ConsoleActions(string n){
-        bool all=n==null,android=all||Persistent(n),files=android||Alpine(n),paused=!all&&Paused(n);
+        bool all=n==null,android=all||Persistent(n),files=android||Alpine(n)||LinuxFiles(n),paused=!all&&Paused(n);
         bool qemu=all||Vms.Obj(n)["avd"]==null;
         var items=new List<ConsoleTool>();
         string group="Android 操作";

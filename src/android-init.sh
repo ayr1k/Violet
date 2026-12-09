@@ -98,11 +98,11 @@ frames() {
         case "$op" in
         @*) printf '%s\n' "$op" || break ;;
         frame) screencap </dev/null || break ;;
-        stream|compact|adaptive|smooth)
+        stream|compact|adaptive|smooth|balanced)
             size=1280x800
             case "$op" in
             compact) size=960x600 ;;
-            adaptive|smooth)
+            adaptive|smooth|balanced)
                 # Query only when the viewer opens. Use the rotated logical viewport
                 # where available, with wm as a fallback on older Android builds.
                 bounds=$(dumpsys input </dev/null 2>/dev/null | sed -n 's/.*Viewport INTERNAL: displayId=0,.*logicalFrame=\[0, 0, \([0-9]*\), \([0-9]*\)\].*/\1x\2/p' | head -1)
@@ -118,6 +118,14 @@ frames() {
                     *) size=1280x800; small=960x600 ;;
                 esac
                 [ "$op" = smooth ] && size=$small
+                if [ "$op" = balanced ]; then
+                    case "$size" in
+                        1920x1080|2560x1440|3840x2160) size=1280x720 ;;
+                        1080x1920|1440x2560|2160x3840) size=720x1280 ;;
+                        2560x1600) size=1280x800 ;;
+                        1600x2560) size=800x1280 ;;
+                    esac
+                fi
                 printf '%s\n' "$size" || break ;;
             esac
             # Raw RGB frames from SurfaceFlinger, unrelated to the AVC encoder.

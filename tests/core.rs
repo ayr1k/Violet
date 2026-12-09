@@ -1310,6 +1310,72 @@ fn machine_settings_are_atomic_and_guarded() {
 }
 
 #[test]
+fn linux_cpu_compatibility_is_persistent_and_scoped() {
+    let d = Temp::new();
+    d.linux("fedora");
+    d.linux("other");
+    let args = |name| {
+        d.run("instance_plan", json!({"name":name}))["args"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let uses = |name, accel| {
+        args(name)
+            .windows(2)
+            .any(|p| p[0] == "-accel" && p[1] == accel)
+    };
+    let toggle = |cpu, clipboard| {
+        d.run(
+            "instance_settings",
+            json!({"name":"fedora", "cpu":4, "memory_mib":4096, "linux_cpu":cpu, "clipboard":clipboard}),
+        );
+    };
+    assert!(uses("fedora", "whpx"));
+    toggle("compatibility", "shared");
+    assert!(uses("fedora", "tcg,thread=multi"));
+    assert!(uses("other", "whpx"));
+    assert!(
+        args("fedora")
+            .windows(2)
+            .any(|p| p[0] == "-cpu" && p[1] == "max,cet-ss=off,cet-ibt=off")
+    );
+    assert_eq!(d.list()["instances"]["fedora"]["desktop_clipboard"], true);
+    assert!(
+        d.list()["instances"]["other"]
+            .get("desktop_clipboard")
+            .is_none()
+    );
+    toggle("fedora_whpx", "shared");
+    assert!(uses("fedora", "whpx"));
+    assert_eq!(d.list()["instances"]["fedora"]["fedora_whpx"], true);
+    assert!(
+        d.list()["instances"]["fedora"]
+            .get("linux_compatibility")
+            .is_none()
+    );
+    assert!(
+        args("fedora")
+            .windows(2)
+            .any(|p| p[0] == "-cpu" && p[1] == "max,cet-ss=off,cet-ibt=off")
+    );
+    let drives = args("fedora");
+    assert!(
+        drives
+            .iter()
+            .any(|a| a == "iothread,id=violetdisk,poll-max-ns=0")
+    );
+    assert!(drives.iter().any(|a| a.as_str().is_some_and(|s| {
+        s.starts_with("virtio-blk-pci,drive=") && s.ends_with(",iothread=violetdisk")
+    })));
+    toggle("whpx", "off");
+    assert!(uses("fedora", "whpx"));
+    assert!(!args("fedora").iter().any(|a| a == "-cpu"));
+    assert!(d.list()["instances"]["fedora"].get("fedora_whpx").is_none());
+    assert_eq!(d.list()["instances"]["fedora"]["desktop_clipboard"], false);
+}
+
+#[test]
 fn buffered_audio_is_explicit_output_only_and_reversible() {
     let d = Temp::new();
     d.linux("studio");

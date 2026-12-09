@@ -51,7 +51,7 @@ partial class Shell {
     void Resolution(string name){
         var f=new Form(this,"分辨率与缩放 · "+name);
         var choice=f.Pick("Android 逻辑显示",ResolutionOptions);
-        f.Hint("高清模式会增加显存和传输开销。Android 13 建议使用标准连续显示，流畅模式仍限制长边 960。");
+        f.Hint("高清预设会增加显存开销。需要看到完整像素时，请在显示设置中选择原始分辨率。");
         if(f.ShowDialog()==true)ApplyResolution(name,choice.SelectedIndex);
     }
     static readonly string[] ResolutionOptions={"还原默认","手机 · 720 × 1280","平板 · 1280 × 800","桌面 · 1600 × 900",

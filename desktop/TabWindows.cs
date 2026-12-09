@@ -114,7 +114,8 @@ partial class Shell {
         foreach(var w in Hosts.ToArray()){
             w.prefs=prefs;w.preferencesPath=preferencesPath;
             foreach(string n in w.tabs.ToArray()){
-                if(!Vms.ContainsKey(n)||!identities.ContainsKey(n)||identities[n]!=TabIdentity(n)||(!Running(n)&&!pinned.Contains(n))){
+                if(!Vms.ContainsKey(n)||!identities.ContainsKey(n)||identities[n]!=TabIdentity(n)
+                    ||(!Running(n)&&!pinned.Contains(n)&&!fedoraRestartWatchers.ContainsKey(DiskId(n)))){
                     w.tabs.Remove(n);identities.Remove(n);changed|=pinned.Remove(n);
                 }
             }

@@ -16,11 +16,11 @@ sealed class SharedFiles {
     internal int Skipped;
     int scanned;
     long bytes;
-    public SharedFiles(string root,string name,string disk,bool alpine){
+    public SharedFiles(string root,string name,string disk,bool alpine,bool linux=false){
         if(!Regex.IsMatch(disk,@"\A[a-f0-9]{32}\z"))throw new InvalidDataException("系统盘标识无效。");
         this.root=root;this.name=name;this.disk=disk;
         Local=Child(Child(root,"shared"),disk);
-        Remote=alpine?"/root/Violet/Shared/":"/sdcard/Download/Violet/Shared/";
+        Remote=linux?"/Violet/Shared/":alpine?"/root/Violet/Shared/":"/sdcard/Download/Violet/Shared/";
     }
     static void Plain(string path){
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("无法共享链接或重解析点。");

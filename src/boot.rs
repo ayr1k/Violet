@@ -40,6 +40,10 @@ impl Boot {
     pub fn installing(&self) -> bool {
         self.stage == Stage::Installing
     }
+    pub fn installed_disk(&self, mounted: bool) -> bool {
+        self.stage == Stage::Installed
+            && matches!(self.spec(mounted), "order=c" | "order=dc,once=c")
+    }
     pub fn copy_settings(&self) -> Self {
         let mut copy = self.clone();
         copy.next = Device::Auto;
@@ -68,10 +72,25 @@ impl Boot {
 pub fn generic(i: &Instance) -> bool {
     i.kind == "linux" && !i.alpine
 }
+pub fn cold_restart(i: &Instance, display: &str) -> bool {
+    display == "embedded"
+        && generic(i)
+        && i.fedora_whpx
+        && !i.linux_compatibility
+        && i.boot
+            .as_ref()
+            .is_some_and(|b| b.installed_disk(i.iso.is_some()))
+}
 fn rescue(iso: &str) -> bool {
     iso.to_ascii_lowercase().starts_with("systemrescue")
 }
+fn fedora(i: &Instance) -> bool {
+    i.iso
+        .as_deref()
+        .is_some_and(|iso| iso.to_ascii_lowercase().starts_with("fedora"))
+}
 pub fn initialize(i: &mut Instance) {
+    let after = if fedora(i) { After::Auto } else { After::Ask };
     i.boot.get_or_insert_with(|| Boot {
         stage: match i.iso.as_deref() {
             Some(s) if rescue(s) => Stage::Live,
@@ -80,7 +99,7 @@ pub fn initialize(i: &mut Instance) {
         },
         order: Device::Auto,
         next: Device::Auto,
-        after: After::Ask,
+        after,
     });
 }
 pub fn set_iso(i: &mut Instance, name: &str) -> Result<()> {
@@ -91,6 +110,9 @@ pub fn set_iso(i: &mut Instance, name: &str) -> Result<()> {
     };
     if i.iso == new {
         return Ok(());
+    }
+    if new.is_some() {
+        i.desktop_setup.clear();
     }
     if let Some(old) = i.iso.take() {
         i.previous_iso = Some(old);
@@ -230,6 +252,15 @@ pub fn append(
             engine::drive(&qmp::path(id)?.with_extension("cdq"))
         ),
     ]);
+    if fedora(i)
+        && i.fedora_auto != Some(false)
+        && matches!(b.stage, Stage::Waiting | Stage::Installing)
+        && b.spec(true) == "order=c,once=d"
+    {
+        // Return to the launcher after an installer reboot so the system disk
+        // can be prepared before Fedora's first installed boot.
+        args.push("-no-reboot".into());
+    }
     Ok(())
 }
 
@@ -405,8 +436,21 @@ impl Store {
         );
         let id = vm["run"]["monitor"].as_str().context("missing QMP")?;
         let mut events = qmp::Monitor::open_at(id, qmp::path(id)?.with_extension("cdq"))?;
+        let installing = vm["boot"]["stage"] == "installing";
+        let restart = vm["run"]["cold_restart"] == true
+            || (installing
+                && vm["boot"]["after"] == "auto"
+                && vm["fedora_auto"] != false
+                && vm["iso"]
+                    .as_str()
+                    .is_some_and(|s| s.to_ascii_lowercase().starts_with("fedora")));
         loop {
-            if review_event(&events.wait_event()?) {
+            let event = events.wait_event()?;
+            if restart && event["event"] == "SHUTDOWN" && event["data"]["reason"] == "guest-reset" {
+                println!("fedora-restart");
+                return Ok(());
+            }
+            if installing && review_event(&event) {
                 let result=self.call("instance_optical",json!({"name":name,"operation":"review",
                     "if_disk_id":inv["volumes"][format!("{name}-os")]["id"],"if_birth":birth,"expected_iso":vm["iso"]}))?;
                 if result["boot"]["stage"] != "installing" {
@@ -446,6 +490,36 @@ mod tests {
         started(&mut i);
         assert_eq!(i.boot.as_ref().unwrap().spec(true), "order=dc");
         assert_eq!(i.boot.as_ref().unwrap().spec(false), "order=c");
+    }
+
+    #[test]
+    fn fedora_reboot_returns_to_launcher_only_for_install_media() {
+        let root = std::env::temp_dir().join(format!("violet-boot-test-{}", uid()));
+        let store = Store::open(root.clone()).unwrap();
+        let mut i: Instance = serde_json::from_value(json!({
+            "kind":"linux","cpu":2,"memory_mib":2048,"iso":"Fedora-KDE-Desktop-Live-45.iso","avd":null,"disks":{}
+        })).unwrap();
+        initialize(&mut i);
+        assert_eq!(i.boot.as_ref().unwrap().after, After::Auto);
+        let id = Uuid::new_v4().to_string();
+        let plan = |i: &Instance| {
+            let mut result = Vec::new();
+            append(&store, i, &id, &mut result, &mut Vec::new()).unwrap();
+            result
+        };
+        assert!(plan(&i).iter().any(|p| p == "-no-reboot"));
+        configure(&mut i, &json!({"next_boot":"disk"})).unwrap();
+        assert!(!plan(&i).iter().any(|p| p == "-no-reboot"));
+        set_iso(&mut i, "").unwrap();
+        assert!(!plan(&i).iter().any(|p| p == "-no-reboot"));
+        assert!(!cold_restart(&i, "embedded"));
+        i.fedora_whpx = true;
+        assert!(cold_restart(&i, "embedded"));
+        assert!(!cold_restart(&i, "headless"));
+        assert!(!cold_restart(&i, "window"));
+        i.linux_compatibility = true;
+        assert!(!cold_restart(&i, "embedded"));
+        fs::remove_dir_all(root).unwrap();
     }
 
     fn block(open: bool, file: Option<&str>) -> Value {

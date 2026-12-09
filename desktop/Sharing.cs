@@ -11,10 +11,10 @@ partial class Shell {
         if(!Available()||!Running(name)||Paused(name))return;
         string disk=DiskId(name);
         try{
-            var share=new SharedFiles(RootPath,name,disk,Alpine(name));
+            var share=new SharedFiles(RootPath,name,disk,Alpine(name),LinuxFiles(name));
             var f=new Form(this,"文件互通 · "+name,"查看待传文件"){Width=490};
             f.Add(T("共享文件夹",16,Ink,true).Space(0,14,0,0));
-            f.Hint(share.Remote);
+            f.Hint(LinuxFiles(name)?"~/Violet/Shared":share.Remote);
             f.Add(Btn("打开 Windows 共享目录",()=>Folder(Path.Combine("shared",disk)),"\uE8B7").Space(0,12,0,0));
             f.Hint("把文件放到任一端，点击「查看待传文件」预览并补齐另一端。保留目录结构，跳过同名文件，删除不会同步。");
             f.Hint("接收常见文档、图片和音视频。其他类型请用「取回文件」。也可直接拖入文件夹，单向发送到实例。");
@@ -58,7 +58,7 @@ partial class Shell {
         SharedFiles plan;
         busy=exchangeActive=true;pane.IsEnabled=false;message.Text="正在比对文件名…";
         try{
-            plan=new SharedFiles(RootPath,name,disk,Alpine(name));
+            plan=new SharedFiles(RootPath,name,disk,Alpine(name),LinuxFiles(name));
             await Task.Run(()=>plan.Prepare(dropped));
         }catch(Exception ex){message.Text="未开始传输。";Error(ex);return;}
         finally{busy=exchangeActive=false;pane.IsEnabled=true;}

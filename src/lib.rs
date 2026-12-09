@@ -5,10 +5,12 @@ mod backup;
 mod boot;
 mod catalog;
 mod checkpoint;
+mod clipboard;
 mod disk;
 pub mod download;
 mod engine;
 mod graphics;
+mod linux_desktop;
 mod live;
 mod net;
 mod pointer;
@@ -51,6 +53,18 @@ pub(crate) struct Instance {
     previous_iso: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     virtio_video: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    linux_compatibility: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fedora_whpx: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    desktop_clipboard: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    desktop_files: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    desktop_setup: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fedora_auto: Option<bool>,
     avd: Option<String>,
     #[serde(default)]
     nat: bool,
@@ -378,10 +392,14 @@ impl Store {
             !i.boot.as_ref().is_some_and(boot::Boot::needs_review),
             "请在实例菜单中确认安装结果，或选择仅下次开机使用的设备。"
         );
+        let balanced_stream = display == "embedded" && graphics::supported(i);
+        let cold_restart = boot::cold_restart(i, display);
         let (mut child, ssh, monitor) = engine::start(self, s, n, i, display)?;
         let result = (|| -> Result<_> {
             let mut run = engine::identify(&child, ssh, monitor)?;
             run.embedded = display == "embedded";
+            run.balanced_stream = balanced_stream;
+            run.cold_restart = cold_restart;
             let response = json!({"launched":run,"guest_ready":false});
             let instance = s.instances.get_mut(n).unwrap();
             boot::started(instance);
@@ -448,6 +466,17 @@ impl Store {
                     self.save(&s)?;
                 }
                 self.seed_index();
+                drop(lock);
+                if a.get("name").is_some() {
+                    let name = ident(&a, "name")?;
+                    if let Some(i) = s.instances.get_mut(&name)
+                        && i.run.as_ref().is_some_and(|r| r.monitor.is_some())
+                        && let Some(paused) = engine::observed_pause(i)
+                        && let Some(run) = i.run.as_mut()
+                    {
+                        run.paused = paused;
+                    }
+                }
                 return self.inventory(&s);
             }
             "resource_usage" => {
@@ -535,6 +564,12 @@ impl Store {
                     boot: None,
                     previous_iso: None,
                     virtio_video: None,
+                    linux_compatibility: false,
+                    fedora_whpx: false,
+                    desktop_clipboard: None,
+                    desktop_files: kind == "linux" && !install,
+                    desktop_setup: String::new(),
+                    fedora_auto: None,
                     avd: None,
                     nat: false,
                     gpu,
@@ -687,6 +722,36 @@ impl Store {
                         Some("std") => Some(false),
                         _ => anyhow::bail!("unknown Linux display adapter"),
                     };
+                }
+                if let Some(mode) = a.get("linux_cpu") {
+                    ensure!(boot::generic(i), "requires generic Linux");
+                    let rescue = mode == "compatibility";
+                    let fast = mode == "fedora_whpx";
+                    if i.linux_compatibility != rescue || i.fedora_whpx != fast {
+                        i.linux_compatibility = rescue;
+                        i.fedora_whpx = fast;
+                        i.fedora_auto = Some(fast);
+                        i.desktop_setup.clear();
+                    }
+                }
+                if let Some(mode) = a.get("clipboard") {
+                    ensure!(
+                        boot::generic(i) || android::private(i),
+                        "clipboard requires desktop Linux or persistent Android"
+                    );
+                    let enabled = mode == "shared";
+                    if i.desktop_clipboard != Some(enabled) && boot::generic(i) {
+                        i.desktop_setup.clear();
+                    }
+                    i.desktop_clipboard = Some(enabled);
+                }
+                if let Some(mode) = a.get("linux_files") {
+                    ensure!(boot::generic(i), "requires desktop Linux");
+                    let enabled = mode == "shared";
+                    if i.desktop_files != enabled {
+                        i.desktop_files = enabled;
+                        i.desktop_setup.clear();
+                    }
                 }
                 if let Some(audio) = a.get("audio") {
                     ensure!(i.avd.is_none(), "audio output requires QEMU");
@@ -983,6 +1048,16 @@ impl Store {
                 drop(lock);
                 return engine::force_stop(i);
             }
+            "linux_clipboard_get" | "linux_clipboard_set" => {
+                let n = ident(&a, "name")?;
+                ensure!(
+                    protocol::exec_enabled(&n),
+                    "{op} requires local desktop access"
+                );
+                let i = s.instances.get(&n).context("unknown instance")?;
+                drop(lock);
+                return clipboard::command(i, &a);
+            }
             "app_foreground"
             | "app_wait"
             | "app_info"
@@ -1020,9 +1095,28 @@ impl Store {
                     "{op} requires VIOLET_EXEC=<instance>"
                 );
                 let i = s.instances.get(&n).context("unknown instance")?;
+                if op.starts_with("android_clipboard_") && a.get("if_birth").is_some() {
+                    ensure!(
+                        i.desktop_clipboard.unwrap_or(true)
+                            && i.run.as_ref().is_some_and(|r| r.embedded && !r.paused),
+                        "shared clipboard is disabled or the guest display is inactive"
+                    );
+                }
                 drop(lock);
                 if op == "guest_wait" {
                     return agent::wait(i, &a);
+                }
+                if boot::generic(i)
+                    && matches!(
+                        op,
+                        "guest_files"
+                            | "guest_push"
+                            | "guest_pull"
+                            | "guest_share_list"
+                            | "guest_share_push"
+                    )
+                {
+                    return linux_desktop::files(self, i, op, &a);
                 }
                 return android::command(self, i, op, &a);
             }
@@ -1086,6 +1180,33 @@ impl Store {
                     !i.gpu || display != "window",
                     "VirGL requires embedded or headless display"
                 );
+                if linux_desktop::needs(i) && engine::can_prepare_linux() {
+                    let disk = s.volumes[&format!("{n}-os")].id.clone();
+                    drop(lock);
+                    let media = download::desktop_alpine(self);
+                    let _guard = OpenOptions::new()
+                        .read(true)
+                        .write(true)
+                        .open(self.root.join("state.lock"))?;
+                    _guard.lock()?;
+                    let mut s = self.read()?;
+                    let i = s.instances.get(&n).context("unknown instance")?;
+                    idle(i)?;
+                    ensure!(
+                        s.volumes[&format!("{n}-os")].id == disk,
+                        "instance disk changed"
+                    );
+                    if linux_desktop::needs(i) {
+                        let failure = linux_desktop::prepare(self, &mut s, &n, media);
+                        self.save(&s)?;
+                        let mut result = self.boot(&mut s, &n, display)?;
+                        if let Err(error) = failure {
+                            result["linux_setup_notice"] = json!(format!("{error:#}"));
+                        }
+                        return Ok(result);
+                    }
+                    return self.boot(&mut s, &n, display);
+                }
                 return self.boot(&mut s, &n, display);
             }
             _ => bail!("unknown operation"),

@@ -25,6 +25,16 @@ struct Header {
     boot: Option<boot::Boot>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     virtio_video: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    linux_compatibility: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    fedora_whpx: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    desktop_files: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    desktop_clipboard: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fedora_auto: Option<bool>,
     #[serde(default)]
     ext4: bool,
     marker: Option<String>,
@@ -66,6 +76,11 @@ impl Header {
                     && self.iso.is_none()
                     && self.previous_iso.is_none()
                     && self.virtio_video.is_none()
+                    && !self.linux_compatibility
+                    && !self.fedora_whpx
+                    && !self.desktop_files
+                    && self.desktop_clipboard.is_none()
+                    && self.fedora_auto.is_none()
                     && !self.alpine,
                 "invalid data volume"
             );
@@ -118,6 +133,11 @@ pub fn create(store: &Store, state: &State, a: &Value) -> Result<Value> {
                 previous_iso: i.previous_iso.clone(),
                 boot: i.boot.as_ref().map(boot::Boot::copy_settings),
                 virtio_video: i.virtio_video,
+                linux_compatibility: i.linux_compatibility,
+                fedora_whpx: i.fedora_whpx,
+                desktop_files: i.desktop_files,
+                desktop_clipboard: i.desktop_clipboard,
+                fedora_auto: i.fedora_auto,
                 size_gib: 0,
                 marker: None,
             },
@@ -142,6 +162,11 @@ pub fn create(store: &Store, state: &State, a: &Value) -> Result<Value> {
                 previous_iso: None,
                 boot: None,
                 virtio_video: None,
+                linux_compatibility: false,
+                fedora_whpx: false,
+                desktop_files: false,
+                desktop_clipboard: None,
+                fedora_auto: None,
                 size_gib: 0,
                 marker: None,
             },
@@ -369,6 +394,12 @@ pub fn restore(store: &Store, state: &mut State, a: &Value) -> Result<(Value, Pa
                 previous_iso: h.previous_iso,
                 boot: h.boot,
                 virtio_video: h.virtio_video,
+                linux_compatibility: h.linux_compatibility,
+                fedora_whpx: h.fedora_whpx,
+                desktop_clipboard: h.desktop_clipboard,
+                desktop_files: h.desktop_files,
+                desktop_setup: String::new(),
+                fedora_auto: h.fedora_auto,
                 avd: None,
                 nat: false,
                 gpu: false,

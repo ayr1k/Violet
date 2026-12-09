@@ -29,10 +29,16 @@
 - 触控用 `android_swipe` 的 Android 逻辑像素。需要返回、主页或音量键时用 `android_key`。调整大小用 `android_display` 的预设，恢复原生大小用 `native`。
 - 聚焦可编辑字段后，普通 ASCII 用 `android_text`，UTF-8 写入用 `android_set_text`，上限 3072 字节并要求非密码字段。确有用户指定的剪贴板任务时，用对应本地 CLI 工具进行一次性客户机剪贴板读写。
 
+## Linux 桌面剪贴板
+
+在实例关机时用 `instance_settings` 设置 `clipboard=shared`，提交当前 CPU、内存和目标磁盘身份。启动后等待用户登录并让剪贴板助手自启动。对明确授权的实例用本地 CLI 调用 `linux_clipboard_get` 或 `linux_clipboard_set`。传入当前 `if_disk_id` 和 `if_birth`，单次最多 64 KiB UTF-8 纯文本。
+
 ## 文件和共享目录
 
 1. 发送前检查用户授权的文件、实际 `VIOLET_HOME` 和 inbox 中的文件名。用 `guest_push` 发送普通文件，用 `guest_share_push` 将文件放到共享目录中的相对路径，记录工具返回的客体路径和 SHA-256。
 2. 用 `guest_files`、`android_files` 或 `guest_share_list` 根据目标范围列出文件。持久化 Android 的普通路径在 `/sdcard/Download/` 下。托管 Alpine 使用 `/root/Violet/`。共享目录是在 Violet 目录下的 `Shared`。
 3. 用 `guest_pull` 传入完整客体路径。实际 outbox 文件由 Violet 新建，可能以随机 `.bin` 命名。按工具返回的路径读取实际文件，核对 SHA-256，按用户要的文件名交付。
+
+桌面 Linux 启用 `linux_files=shared` 并登录后，可以用同一组工具访问 `~/Violet/Shared`。用 `guest_share_list` 取得相对路径，取回时使用 `guest_files` 返回的 `/Violet/Shared/文件名`。单文件最多 512 MiB。
 
 Violet 中的 VioDroid 页面负责发现或连接 VioDroid 管理器和配置桌面入口。用上述 Android 流程前先确认目标出现在普通 Violet 的 `inventory` 中。

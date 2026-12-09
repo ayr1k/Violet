@@ -16,6 +16,16 @@ pub(crate) struct Checkpoint {
     pub boot: Option<boot::Boot>,
     #[serde(default)]
     pub virtio_video: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub linux_compatibility: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fedora_whpx: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub desktop_files: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desktop_clipboard: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fedora_auto: Option<bool>,
     pub size_gib: u64,
     pub created_at: u64,
     pub id: String,
@@ -88,6 +98,11 @@ impl Store {
                 previous_iso: i.previous_iso.clone(),
                 boot: i.boot.as_ref().map(boot::Boot::copy_settings),
                 virtio_video: i.virtio_video,
+                linux_compatibility: i.linux_compatibility,
+                fedora_whpx: i.fedora_whpx,
+                desktop_files: i.desktop_files,
+                desktop_clipboard: i.desktop_clipboard,
+                fedora_auto: i.fedora_auto,
                 size_gib: v.size_gib,
                 id: v.id.clone(),
                 created_at: std::time::SystemTime::now()
@@ -121,6 +136,12 @@ impl Store {
                     previous_iso: info.previous_iso,
                     boot: info.boot,
                     virtio_video: info.virtio_video,
+                    linux_compatibility: info.linux_compatibility,
+                    fedora_whpx: info.fedora_whpx,
+                    desktop_clipboard: info.desktop_clipboard,
+                    desktop_files: info.desktop_files,
+                    desktop_setup: String::new(),
+                    fedora_auto: info.fedora_auto,
                     avd: None,
                     nat: false,
                     gpu: false,

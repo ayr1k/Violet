@@ -22,8 +22,8 @@ impl Channel {
             "resume the instance before guest operations"
         );
         ensure!(
-            android::private(i) || i.alpine,
-            "requires persistent Android or managed Alpine"
+            android::private(i) || i.alpine || linux_desktop::files_enabled(i),
+            "guest integration is unavailable"
         );
         let id = engine::verified_monitor_id(i)?;
         // A previous guest session can still be closing. Retry only the nonce
@@ -109,6 +109,14 @@ pub fn exec(i: &Instance, cmd: &str) -> Result<Value> {
     c.wait("begin", 6)?;
     c.result(68)
 }
+pub fn index(i: &Instance) -> Result<Value> {
+    let mut c = Channel::open(i)?;
+    writeln!(c.socket.get_mut(), "{} index", c.ticket)?;
+    c.wait("begin", 6)?;
+    let result = c.result(15)?;
+    ensure!(result["code"] == 0, "guest shared folder is unavailable");
+    Ok(result)
+}
 pub fn shared_relative(path: &str) -> Result<()> {
     ensure!(
         path.len() <= 768 && path.split('/').count() <= 16,
@@ -175,6 +183,10 @@ pub fn send(store: &Store, i: &Instance, name: &str, filename: &str, mode: &str)
         r["ticket"] = json!(c.ticket);
     }
     if !apk {
+        if linux_desktop::files_enabled(i) {
+            r["guest_path"] = json!(format!("/Violet/Shared/{filename}"));
+            return Ok(r);
+        }
         let root = if i.alpine {
             "/root/Violet"
         } else {
@@ -204,7 +216,7 @@ pub fn pull(store: &Store, i: &Instance, guest: &str) -> Result<Value> {
 pub fn capture(store: &Store, i: &Instance) -> Result<Value> {
     receive(store, i, None)
 }
-fn receive(store: &Store, i: &Instance, guest: Option<&str>) -> Result<Value> {
+pub fn receive(store: &Store, i: &Instance, guest: Option<&str>) -> Result<Value> {
     let root = store
         .root
         .join(if guest.is_some() { "outbox" } else { "screens" });

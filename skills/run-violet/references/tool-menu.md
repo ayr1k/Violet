@@ -1,15 +1,15 @@
-# Violet 1.1.0 调用菜单
+# Violet 1.1.2 调用菜单
 
-本菜单覆盖 Violet 1.1.0 的 `schema` 中全部 **78 项**操作。实际版本和当前连接以会话可用工具、`tools/list` 或本机 `violet.exe schema` 为准。
+本菜单覆盖 Violet 1.1.2 的 `schema` 中全部 **80 项**操作。实际版本和当前连接以会话可用工具、`tools/list` 或本机 `violet.exe schema` 为准。
 
-| 菜单中的通道 | 工具来源 | 1.1.0 数量 |
+| 菜单中的通道 | 工具来源 | 1.1.2 数量 |
 | --- | --- | ---: |
 | AI MCP | `violet.exe ai-mcp`，通过私有 Alpine 实例执行任务 | 6 |
 | 管理 MCP | `violet.exe mcp` 默认能力，管理当前工作区 | 22 |
 | 客体 MCP | 普通 MCP 设置 `VIOLET_EXEC` 后增加的工具。实际调用仍检查实例名 | 34 |
-| 本地 CLI | `violet.exe <操作> --json-stdin`。涉及客体的操作仍服从相应实例授权 | 16 |
+| 本地 CLI | `violet.exe <操作> --json-stdin`。涉及客体的操作仍服从相应实例授权 | 18 |
 
-每项操作的必填、可选字段来自 1.1.0 的机器可读工具定义。有些操作还由程序检查互斥条件、当前状态、许可和参数值。用对应流程处理这些条件。
+每项操作的必填、可选字段来自 1.1.2 的机器可读工具定义。有些操作还由程序检查互斥条件、当前状态、许可和参数值。用对应流程处理这些条件。
 
 ## AI 后台任务
 
@@ -26,7 +26,7 @@
 
 | 工具 | 通道 | 必填字段 | 可选字段 | 用途 |
 | --- | --- | --- | --- | --- |
-| `inventory` | 管理 MCP | — | — | 枚举当前工作区实例、磁盘、镜像、快照和引擎。 |
+| `inventory` | 管理 MCP | — | `name` | 枚举当前工作区实例、磁盘、镜像、快照和引擎。传入实例名可额外读取该实例的实时暂停状态。 |
 | `resource_usage` | 管理 MCP | — | — | 读取宿主 RAM、存储和各运行实例的累计 CPU 与 I/O。 |
 | `host_probe` | 管理 MCP | — | — | 执行小型 WHP 虚拟 CPU 探针。 |
 | `instance_plan` | 管理 MCP | `name` | — | 预检单个实例的启动参数与缺项。 |
@@ -46,7 +46,7 @@
 | `instance_configure` | 管理 MCP | `name` | `audio`、`cpu`、`graphics`、`memory_mib` | 调整停机实例的资源、音频或实验性图形模式。 |
 | `instances_configure` | 管理 MCP | `names`、`cpu`、`memory_mib` | — | 一次性为多台已关机实例分配相同 vCPU 和内存。 |
 | `instance_media` | 管理 MCP | `name`、`iso` | — | 为停机 Linux 更换 ISO。空字符串弹出。 |
-| `instance_settings` | 本地 CLI | `name`、`cpu`、`memory_mib` | `after_install`、`audio`、`boot_order`、`forwards`、`graphics`、`if_disk_id`、`iso`、`linux_video`、`media_mode`、`network`、`next_boot` | 统一设置停机实例资源、音频、图形、网络、ISO 与启动策略。 |
+| `instance_settings` | 本地 CLI | `name`、`cpu`、`memory_mib` | `after_install`、`audio`、`boot_order`、`clipboard`、`forwards`、`graphics`、`if_disk_id`、`iso`、`linux_cpu`、`linux_files`、`linux_video`、`media_mode`、`network`、`next_boot` | 统一设置停机实例的资源、启动策略、CPU 模式和桌面互通。 |
 | `instance_optical` | 本地 CLI | `name`、`operation`、`if_disk_id` | `expected_iso`、`if_birth`、`iso`、`next_boot` | 查看或修改通用 Linux 的虚拟光驱和安装阶段。 |
 | `instance_force_stop` | 本地 CLI | `name`、`confirm` | `if_birth` | 对 QEMU 执行紧急断电。 |
 | `instance_remove` | 本地 CLI | `name`、`confirm` | `if_disk_id` | 移除停机实例及其专属盘，按接口要求确认名称。 |
@@ -115,8 +115,15 @@
 | `android_display` | 客体 MCP | `name`、`preset` | — | 设置 Android 分辨率和密度预设。 |
 | `android_text` | 客体 MCP | `name`、`text` | — | 向已聚焦字段输入简单 ASCII。 |
 | `android_set_text` | 客体 MCP | `name`、`text` | `if_disk_id` | 将 UTF-8 写入可编辑的非密码字段。 |
-| `android_clipboard_get` | 本地 CLI | `name` | `if_disk_id` | 单次读取 Android 客体剪贴板文本。 |
-| `android_clipboard_set` | 本地 CLI | `name`、`text` | `if_disk_id` | 单次写入 Android 客体剪贴板文本。 |
+| `android_clipboard_get` | 本地 CLI | `name` | `if_birth`、`if_disk_id` | 单次读取 Android 客体剪贴板文本。 |
+| `android_clipboard_set` | 本地 CLI | `name`、`text` | `if_birth`、`if_disk_id` | 单次写入 Android 客体剪贴板文本。 |
+
+## Linux 桌面剪贴板
+
+| 工具 | 通道 | 必填字段 | 可选字段 | 用途 |
+| --- | --- | --- | --- | --- |
+| `linux_clipboard_get` | 本地 CLI | `name`、`if_disk_id`、`if_birth` | — | 读取已登录 Linux 桌面的剪贴板文本。 |
+| `linux_clipboard_set` | 本地 CLI | `name`、`text`、`if_disk_id`、`if_birth` | — | 写入已登录 Linux 桌面的剪贴板文本。 |
 
 ## 客体文件与共享目录
 

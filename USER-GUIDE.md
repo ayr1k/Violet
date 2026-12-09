@@ -4,7 +4,25 @@
 
 Violet 是一个中文桌面虚拟机管理器。它使用 Rust、WPF、QEMU 和 Windows 虚拟机监控程序平台，支持在多个窗口中运行 Android、Linux，管理磁盘和快照，以及通过 VioDroid 打开独立的 Android 应用窗口。
 
-[获取安装包、便携包和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.1.1) · [开源许可](LICENSE)
+[获取安装包、便携包和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.1.2) · [开源许可](LICENSE)
+
+## 1.1.2 · Fedora 快速兼容与 Linux 桌面集成
+
+Fedora 安装完成后，Violet 会在首次从系统盘启动前设置 `nousershstk`，关闭该客户机的用户态 Shadow Stack，并继续使用 WHPX 硬件加速。使用「安装后自动弹出」时，安装器请求重启会触发 Violet 自动继续启动。现有 Fedora 可在关机后选择「实例设置 → 硬件 → Linux CPU 模式 → Fedora 快速兼容 · WHPX」。需要手动调整或恢复时，打开「实例设置 → Fedora 兼容设置」查看命令。
+
+在 Violet 桌面打开的 Fedora 快速兼容实例中，客体发起重启时，Violet 会等待旧 QEMU 进程退出，再启动新的 WHPX 进程。这样可以避开 QEMU 11.1.0 在原地重启时停在启动画面的故障。
+
+桌面 Linux 的虚拟磁盘使用独立 I/O 线程。嵌入式 RFB 画面优先使用无损 Hextile，重连时可回退为原始像素。Bliss Android 13 默认以最高 1280 长边传输连续画面，客户机内部的分辨率保持所选预设。需要查看完整像素时，从「设置 → 内嵌显示 → Android 13 画面传输」选择「原始分辨率」。旧版启动的 Android 重启后即可使用均衡模式。
+
+持久化 Android 默认启用共享剪贴板。聚焦实例画面，用 `Ctrl+C`、`Ctrl+X`、`Ctrl+V` 复制、剪切和粘贴，每次最多 3 KiB UTF-8 纯文本。可在关机时从实例设置关闭。原有的 `Ctrl+Shift+V` 直接输入仍可使用。
+
+桌面 Linux 在「实例设置 → 硬件 → 共享剪贴板」开启，保存后启动实例并登录桌面。Violet 会安装 `violet-clipboard.py` 并设置自启动。使用普通复制粘贴快捷键，Linux 终端也可用 `Ctrl+Shift+C` 和 `Ctrl+Shift+V`。每次最多 64 KiB UTF-8 纯文本。
+
+新建的桌面 Linux 实例默认启用「Linux 文件互通」。已有实例可从同一设置页启用。登录后，可以把 Windows 文件拖进实例窗口，或用工具栏的「发送文件」和「取回文件」。Linux 端的目录是 `~/Violet/Shared`，单文件上限 512 MiB。同名文件保留原件。Linux 端放入该目录的文件可在 Violet 中选择取回。
+
+自动准备使用校验过的 Alpine 维护镜像，首次使用可能需要下载。加密或无法识别的系统盘会显示提示。Fedora 首次配置后可能需要重新标记文件的 SELinux 安全上下文。也可用 Linux 客户机内的终端手动运行包内的 `python3 examples/violet-clipboard.py --install`。
+
+如果旧版显示未找到 Linux 根目录，更新后关机再启动原实例，Violet 会自动重试。若仍失败，提示框会给出具体原因和日志位置。每个实例的日志位于 Violet 数据目录下的 `logs/linux-setup-<实例名>.log`。
 
 首次安装没有预建实例。Windows 程序尚无 Authenticode 签名。升级前请备份数据，停止实例并从托盘彻底退出 Violet，运行新版安装程序。使用过早期联合测试包时，请将 Violet 装到独立目录。
 
@@ -83,7 +101,7 @@ Linux 画面按变化区域合并提交。界面繁忙时保留最新像素，�
 - **固定** 右键标签选择「固定到此窗口」。也可在实例卡片「…」中固定关机的实例，再拖到希望的窗口。固定标签在关机后仍保留，点「启动实例」可原位启动。重开 Violet 会恢复固定分组、顺序及独立窗口的位置和大小，不会自动开机。固定会跟随标签移动。对应磁盘被替换时旧固定关系会失效。
 - **关闭** 独立窗口的 × 将整组标签送回主窗口，固定关系一起迁回，虚拟机继续运行。主窗口的 × 默认只收起主窗口，独立窗口继续可用。关机请用标签右键菜单或「… → 实例与电源」。录制期间请先按 F9 停止录制，再拖动标签。外部 AVD 和无界面实例仍使用原显示方式。
 - **性能** 每个窗口只连接当前标签的画面，最小化空闲窗口释放画面连接，还原后重连。RFB 小面积刷新优先只写变化的区域，位图忙时保留整帧回退。超过 400 万像素的显示位图池上限为两张。
-- **高清** 持久化 Android 在「实例设置 → 运行时显示」或「… → 画面与录制 → 分辨率与缩放」选择预设。Bliss Android 13 建议选择标准像素格式和连续显示。4K 原始画面占用较多带宽，建议先试 2560 × 1440。按 F8 查看实际接收到的像素尺寸和提交帧率。Android 9 和兼容模式的画面取决于原生输出。
+- **高清** 持久化 Android 在「实例设置 → 运行时显示」或「… → 画面与录制 → 分辨率与缩放」选择预设。Bliss Android 13 可在内嵌显示设置中选择「原始分辨率」查看完整像素。按 F8 查看实际接收到的像素尺寸和提交帧率。Android 9 和兼容模式的画面取决于原生输出。
 - **升级** 右键托盘图标选择「关闭全部实例并退出」，运行安装包并选择原目录。重启实例后加载新版 Android 画面服务。0.9.2 的偏好和实例保留。
 
 ## 0.9.2 · 全局捕获、维护与恢复
@@ -289,7 +307,7 @@ CLI 创建 Android 时省略 --data-gib 可使用离线 Live。关机后用 inst
 
 运行窗口提供暂停、恢复、进程统计、内嵌显示选项和全屏。暂停会保留内存，关机前需恢复。CLI 对应 instance_pause、instance_resume、instance_stats。统计值为 QEMU 进程的工作集、峰值、累计 CPU 毫秒和进程 I/O，并非 Android 或 Linux 的内部可用内存。
 
-Android 13 向导默认推荐 VirGL / ANGLE，保留软件渲染选项。已有实例的渲染设置不变。两种渲染路径都可使用连续合成画面，Windows 端按需复用位图并优先显示最新完整帧。标准连续模式按预设协商，最高 3840 × 2160。流畅模式长边 960。按需模式保留 VirGL 截图和软件渲染 RFB 回退。Android 9、Linux 继续使用 RFB。可设置 30 或 60 帧每秒的显示上限。底栏每秒更新 WPF 位图提交速率，实际显示受客户机、宿主机和前台合成影响。
+Android 13 向导默认推荐 VirGL / ANGLE，也提供软件渲染选项。两种渲染路径都可使用连续合成画面，Windows 端按需复用位图并优先显示最新完整帧。均衡模式长边最高 1280，流畅模式长边最高 960，原始分辨率按预设协商且最高 3840 × 2160。按需模式提供 VirGL 截图和软件渲染 RFB 回退。Android 9 和 Linux 使用 RFB。可设置 30 或 60 帧每秒的显示上限。底栏每秒更新 WPF 位图提交速率，实际显示受客户机、宿主机和前台合成影响。
 
 ### Android 13 实验性 GPU
 
@@ -372,7 +390,7 @@ $b = .\violet.exe backup_create --name android13 | ConvertFrom-Json
 
 ### 安装 run-violet Skill
 
-1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.1/Violet-1.1.1-run-violet-skill.zip)。
+1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-run-violet-skill.zip)。
 2. 将整个 `run-violet` 目录放进本机 Codex 的个人技能目录。Windows 默认位置为 `%USERPROFILE%\.codex\skills`。保留其中的 `agents` 和 `references`。
 3. 按上节注册 Violet MCP。在 Codex 里输入「`$run-violet`，打开 Violet 功能菜单，列出当前会话可直接调用的操作」。Skill 会按当前连接选择操作，并在执行前核对实例和任务范围。
 
