@@ -6,15 +6,15 @@
 <p align="center"><strong>在 Windows 上运行和管理 Android 与 Linux 虚拟机。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/Violet/releases/tag/v1.1.2"><img src="https://img.shields.io/badge/Windows%20x64-1.1.2-7040DB?style=flat-square" alt="Windows x64 · Violet 1.1.2" /></a>
+  <a href="https://github.com/ayr1k/Violet/releases/tag/v1.1.3"><img src="https://img.shields.io/badge/Windows%20x64-1.1.3-7040DB?style=flat-square" alt="Windows x64 · Violet 1.1.3" /></a>
   <a href="https://github.com/ayr1k/VioDroid"><img src="https://img.shields.io/badge/VioDroid-1.1.8-286BE6?style=flat-square" alt="VioDroid 1.1.8" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-7040DB?style=flat-square" alt="GPL-3.0-only" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-setup-x64.exe">下载安装包</a> ·
-  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-windows-x64.zip">下载便携包</a> ·
-  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-run-violet-skill.zip">下载 AI Skill</a> ·
+  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-setup-x64.exe">下载安装包</a> ·
+  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-windows-x64.zip">下载便携包</a> ·
+  <a href="https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-run-violet-skill.zip">下载 AI Skill</a> ·
   <a href="USER-GUIDE.md">使用指南</a> ·
   <a href="https://github.com/ayr1k/Violet/releases">版本发布</a>
 </p>
@@ -30,6 +30,13 @@
 </table>
 
 截图分别来自 0.9.4 与 1.0.0b1 R2 的演示环境。点击可放大。
+
+## 1.1.3 · 发行版发现中心
+
+- 按环境依赖、Android、Android 兼容、Linux 和 Linux 兼容浏览。展开家族可进入发行版，再查看其版本和桌面变体。
+- 搜索覆盖分类、家族、发行版、版本、用途和镜像文件名。可以按分类或来源筛选、调整排序，也可以浏览全部发行版。
+- Arch Linux、Manjaro、Debian、Rocky Linux 和 openSUSE 等新增条目提供官网入口。已有摘要的镜像保留应用内下载、导入和创建实例。
+- Linux 的 Hextile 解码按块读取原始像素并复用颜色行。持久化 Android 常规启动跳过重复的 ext4 扩容检查。手动应用 Bliss OS 16 分辨率预设时，该实例按所选分辨率传输画面。
 
 ## 1.1.2 · Fedora 快速兼容与桌面互通
 
@@ -62,11 +69,11 @@ Violet 使用 WPF 桌面、Rust 引擎，以及由 Windows 虚拟机监控程序
 
 ## 安装与开始使用
 
-1. 运行 [Windows x64 安装包](https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-setup-x64.exe)，或解压[便携包](https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-windows-x64.zip)并打开 `VioletDesktop.exe`。发布页提供 [SHA-256 校验清单](https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-SHA256SUMS.txt)。
+1. 运行 [Windows x64 安装包](https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-setup-x64.exe)，或解压[便携包](https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-windows-x64.zip)并打开 `VioletDesktop.exe`。发布页提供 [SHA-256 校验清单](https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-SHA256SUMS.txt)。
 2. 在 Windows 功能中启用 **Windows 虚拟机监控程序平台**并重启。准备 7-Zip，然后在「镜像中心」运行硬件自检。
 3. 下载或导入 QEMU 和所需系统镜像，返回「实例」点击「新建实例」。首次启动 Violet 时，实例列表为空。
 
-Violet 1.1.2 支持 Windows x64。本版可通过 Release 安装包手动升级。升级前请备份重要数据、停止实例并从托盘退出 Violet。安装程序未做 Authenticode 签名。
+Violet 1.1.3 支持 Windows x64。本版可通过 Release 安装包手动升级。升级前请备份重要数据、停止实例并从托盘退出 Violet。安装程序未做 Authenticode 签名。
 
 ## 在 Violet 中使用 VioDroid
 

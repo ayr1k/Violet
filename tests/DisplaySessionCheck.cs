@@ -118,18 +118,46 @@ partial class Shell {
         Go(0);
         File.AppendAllText(Path.Combine(output,"result.txt"),"PASS\n");
     }
-    public static int RunCheck(string path){
+    async Task VerifyResolution(string output,string name){
+        for(int i=0;i<120&&(state==null||busy);i++)await Task.Delay(50);
+        Require(state!=null&&Vms.Count==1&&Running(name)&&HasAndroidCompositor(name)&&
+            RootPath==Environment.GetEnvironmentVariable("VIOLET_HOME"),"isolated Bliss instance required");
+        timer.Stop();active=name;
+        await Task.Run(()=>Bridge.Call("android_display",new{name,preset="native"},name));
+        prefs=new Preferences{Limit=30};
+        Go(1);await Ready(1280,800,output,"default");
+        foreach(var check in new[]{new[]{3,1600,900},new[]{4,1080,1920},new[]{8,3840,2160},new[]{0,1280,800}}){
+            var reader=viewer;
+            ApplyResolution(name,check[0]);
+            for(int i=0;i<240&&reader==viewer;i++)await Task.Delay(50);
+            Require(reader!=viewer,"resolution action did not reconnect the viewer");
+            await Ready(check[1],check[2],output,"preset-"+check[0]);
+            Require(prefs.OriginalResolutionDisks.Contains(DiskId(name))==(check[0]!=0)&&!prefs.FullStream,
+                "original resolution must be scoped to the selected disk");
+            if(check[0]==3){
+                ReconnectDisplay();
+                await Ready(1600,900,output,"reconnect-1600x900");
+            }
+        }
+        Go(0);
+        File.AppendAllText(Path.Combine(output,"result.txt"),"PASS resolution selection and viewer output\n");
+    }
+    public static int RunCheck(string path,string resolutionInstance){
         var app=new Application();
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Styles"))
             app.Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
         var win=new Shell{Opacity=0,ShowInTaskbar=false,ShowActivated=false,check=true};
         win.Loaded+=async (s,e)=>{
-            try{await win.VerifySession(path);app.Shutdown(0);}
+            try{
+                if(resolutionInstance==null)await win.VerifySession(path);
+                else await win.VerifyResolution(path,resolutionInstance);
+                app.Shutdown(0);
+            }
             catch(Exception ex){File.AppendAllText(Path.Combine(path,"result.txt"),ex.ToString());app.Shutdown(1);}
         };
         return app.Run(win);
     }
 }
 static class DisplaySessionCheck {
-    [STAThread]static int Main(string[] args){return Shell.RunCheck(args[0]);}
+    [STAThread]static int Main(string[] args){return Shell.RunCheck(args[0],args.Length==2?args[1]:null);}
 }

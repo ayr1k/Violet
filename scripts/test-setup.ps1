@@ -7,7 +7,7 @@ try{
     $root=Join-Path $PWD.Path ('.run\setup-test-'+[guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($root)
     $dst=Join-Path $root 'Violet test'
-    $exe=(Resolve-Path dist\Violet-1.1.2-setup-x64.exe).Path
+    $exe=(Resolve-Path dist\Violet-1.1.3-setup-x64.exe).Path
     function Setup([string]$op,[bool]$fail=$false){
         $errPath=Join-Path $root ("setup-"+[guid]::NewGuid().ToString("N")+".err")
         $p=Start-Process -RedirectStandardError $errPath -FilePath $exe -ArgumentList @($op,('"'+$dst+'"')) -WindowStyle Hidden -PassThru -Wait

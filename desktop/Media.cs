@@ -27,6 +27,12 @@ sealed partial class Media {
     public string SizeLabel{get;set;}
     public string Family{get;set;}
     public string Purpose{get;set;}
+    public string Category{get;set;}
+    public string Lineage{get;set;}
+    public string Distribution{get;set;}
+    public string Version{get;set;}
+    public string Tags{get;set;}
+    public bool OfficialOnly{get;set;}
     public string Mode{get;set;}
     public int Cpu{get;set;}
     public int MemoryMiB{get;set;}
@@ -35,16 +41,29 @@ sealed partial class Media {
     public string SizeText{get{return Length>0?String.Format("{0:N0} MiB",Length/1048576.0):SizeLabel;}}
     public bool Linux{get{return Family=="Linux";}}
     public bool Virgl{get{return Id=="Android13";}}
-    public static readonly Media[] Catalog=LoadCatalog();
+    public static readonly Media[] Discoveries=LoadCatalog();
+    public static readonly Media[] Catalog=Discoveries.Where(item=>!item.OfficialOnly).ToArray();
     static Media[] LoadCatalog(){
         using(var stream=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("MediaCatalog"))
         using(var reader=new StreamReader(stream))
         {
             var items=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Media[]>(reader.ReadToEnd());
+            var ids=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var files=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var item in items){
-                if((item.Length>0)==(item.MaxBytes>0)||item.Limit>8L*1024*1024*1024||
+                Uri source;
+                if(!ids.Add(item.Id)||new[]{item.Id,item.Title,item.Category,item.Lineage,item.Distribution,item.Version}.Any(String.IsNullOrWhiteSpace)||
+                    !Uri.TryCreate(item.Url,UriKind.Absolute,out source)||source.Scheme!="https"||source.UserInfo!="")
+                    throw new InvalidDataException("内置发行版条目无效。");
+                if(item.OfficialOnly){
+                    if(!String.IsNullOrEmpty(item.FileName)||!String.IsNullOrEmpty(item.Hash)||item.Limit!=0)
+                        throw new InvalidDataException("官网条目不能配置应用内下载。");
+                    continue;
+                }
+                if(String.IsNullOrEmpty(item.FileName)||!files.Add(item.FileName)||String.IsNullOrEmpty(item.Hash)||
+                    (item.Length>0)==(item.MaxBytes>0)||item.Limit>8L*1024*1024*1024||
                     (!item.Engine&&item.Hash.Length!=64)||(item.Engine&&item.Hash.Length!=128)||
-                    item.Hash.Any(c=>!Uri.IsHexDigit(c))||new Uri(item.Url).Scheme!="https"||
+                    item.Hash.Any(c=>!Uri.IsHexDigit(c))||
                     Path.GetFileName(item.FileName)!=item.FileName)
                     throw new InvalidDataException("内置镜像条目无效。");
             }
@@ -74,7 +93,7 @@ sealed partial class Media {
         for(int redirect=0;redirect<8;redirect++){
             if(url.Scheme!="https"||url.UserInfo!="")throw new IOException("只允许 HTTPS 下载。");
             var req=(HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent="Violet/1.1.2";req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=20000;
+            req.UserAgent="Violet/1.1.3";req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=20000;
             token.ThrowIfCancellationRequested();
             using(token.Register(req.Abort))
             using(var res=Response(req,token)){
@@ -114,7 +133,7 @@ sealed partial class Media {
             if(string.IsNullOrEmpty(home))throw;
             string cache=Path.Combine(home,"Downloads",FileName);
             if(!File.Exists(cache))
-                throw new IOException(e.Message+"\n可从镜像中心选择「本地导入」，使用以下文件：\n"+FileName,e);
+                throw new IOException(e.Message+"\n可从发行版发现中心选择「导入」，使用以下文件：\n"+FileName,e);
             progress("网络不可用，正在校验下载目录中的文件…");
             // Never execute a candidate directly. Prepare stages and verifies the full digest first.
             try{Prepare(root,cache,seven,token,progress,false);}

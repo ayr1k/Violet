@@ -23,15 +23,7 @@ partial class Shell {
         state.Obj("host")["qemu"]="detected";
         state.Obj("host")["whp"]=true;
         Height=790;Width=1060;
-        foreach(string group in new[]{"全部","Linux","Android","已导入"}){
-            mediaFilter=group;Go(9);await Task.Delay(120);root.UpdateLayout();
-            var rows=Parts<Border>(pane).Where(b=>catalog.Any(x=>x.Id==b.Tag as string)).ToArray();
-            Pass(rows.Length==(group=="全部"?14:group=="Linux"?9:group=="Android"?4:0),"catalog filter "+(group=="全部"?"all":group=="已导入"?"imported":group));
-            if(group=="Linux"||group=="Android")Shot(root,Path.Combine(dir,group.ToLowerInvariant()));
-        }
         state["images"]=new object[]{"custom.iso",catalog[2].FileName.ToUpperInvariant()};
-        Go(9);await Task.Delay(100);
-        Pass(Parts<Border>(pane).Count(b=>catalog.Any(x=>x.Id==b.Tag as string))==1,"imported media matching");
         await CheckCatalogSearch(dir);
         var dummy=Path.Combine(dir,"dummy");
         File.WriteAllText(dummy,"abc");
@@ -73,22 +65,50 @@ partial class Shell {
     }
     async Task CheckCatalogSearch(string dir){
         Func<string[]> visible=()=>Parts<Border>(pane).Select(b=>b.Tag as string)
-            .Where(id=>Media.Catalog.Any(m=>m.Id==id)).ToArray();
-        Func<TextBox> search=()=>Parts<TextBox>(pane).Single(t=>AutomationProperties.GetName(t)=="搜索镜像");
-        mediaFilter="全部";Go(9);await Task.Delay(80);
+            .Where(id=>Media.Discoveries.Any(m=>m.Id==id)).ToArray();
+        Func<TextBox> search=()=>Parts<TextBox>(pane).Single(t=>AutomationProperties.GetName(t)=="搜索发行版");
+        Action<string> card=title=>{
+            var button=Parts<Button>(pane).SingleOrDefault(b=>AutomationProperties.GetName(b)==title);
+            if(button==null)throw new Exception("Missing discovery card "+title);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));root.UpdateLayout();
+        };
+        BrowseMedia();await Task.Delay(100);root.UpdateLayout();
+        Pass(DiscoveryCategories.All(c=>Parts<Button>(pane).Any(b=>AutomationProperties.GetName(b)==c))&&visible().Length==0,
+            "five discovery categories on home");
+        Shot(root,Path.Combine(dir,"discovery-home"));
+        card("Linux");card("Arch 系");card("Manjaro");
+        Pass(visible().SequenceEqual(new[]{"ManjaroKDE","ManjaroXfce","ManjaroGNOME"})&&
+            Parts<TextBlock>(pane).Count(t=>t.Text.Trim()=="打开官网")==3,"Linux > Arch > Manjaro editions with official links");
+        Shot(root,Path.Combine(dir,"discovery-manjaro"));
         var find=search();
         find.Text="MINT 22.3";root.UpdateLayout();
-        Pass(visible().SequenceEqual(new[]{"MintCinnamon","MintXfce"})&&find==search(),"live catalog query by name and version");
-        Shot(root,Path.Combine(dir,"media-search"));
+        Pass(visible().SequenceEqual(new[]{"MintCinnamon","MintXfce"})&&find==search(),"global query from the Manjaro route keeps search focus");
+        Shot(root,Path.Combine(dir,"discovery-search"));
+        find.Text="Arch系 Plasma";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"ManjaroKDE"}),"global query combines lineage and edition");
         find.Text="ubuntu-24.04.5.1-desktop-amd64.iso";root.UpdateLayout();
-        Pass(visible().SequenceEqual(new[]{"UbuntuDesktop"}),"catalog search by filename");
-        find.Text="轻量桌面";root.UpdateLayout();
-        Pass(visible().SequenceEqual(new[]{"MintXfce"}),"catalog search by purpose");
-        mediaFilter="Android";Go(9);await Task.Delay(80);
-        Pass(search().Text=="轻量桌面"&&visible().Length==0&&Parts<TextBlock>(pane).Any(t=>t.Text=="没有匹配的镜像。"),
-            "catalog query combines with category filters");
-        search().Clear();root.UpdateLayout();
-        Pass(visible().Length==4,"clear search restores all Android images");
+        Pass(visible().SequenceEqual(new[]{"UbuntuDesktop"}),"search by filename");
+        find.Text="Android兼容 8.1";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"Android81"}),"search category and old Android version");
+        find.Clear();root.UpdateLayout();
+        Pass(visible().Length==3,"clearing search restores the current distribution");
+        BrowseMedia("Android","Bliss OS 系","Bliss OS");
+        root.UpdateLayout();
+        Parts<ComboBox>(pane).Single(c=>AutomationProperties.GetName(c)=="来源和状态筛选").SelectedIndex=1;
+        root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"Android12L"}),"ready filter recognizes imported filenames");
+        Parts<ComboBox>(pane).Single(c=>AutomationProperties.GetName(c)=="来源和状态筛选").SelectedIndex=0;
+        Parts<ComboBox>(pane).Single(c=>AutomationProperties.GetName(c)=="发行版排序").SelectedIndex=2;
+        root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"Android13","Android12L"}),"version sorting");
+        var all=Parts<Button>(pane).Single(b=>Parts<TextBlock>(b).Any(t=>t.Text.Trim()=="全部发行版"));
+        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));root.UpdateLayout();
+        Pass(Parts<Button>(pane).Any(b=>AutomationProperties.GetName(b)=="Arch Linux")&&
+            Parts<Button>(pane).Any(b=>AutomationProperties.GetName(b)=="Fedora")&&
+            !Parts<Button>(pane).Any(b=>AutomationProperties.GetName(b)=="QEMU"),"all distributions span families");
+        search().Text="环境依赖 QEMU";root.UpdateLayout();
+        Pass(visible().SequenceEqual(new[]{"QEMU","SevenZip"}),"global search finds QEMU and its related tool");
+        mediaSort=0;
         ComboBox select;Media[] choices;
         var form=ChooseInstanceForm(out select,out choices);
         Pass(choices.Length==1&&choices[0].Id=="Android12L"&&select.Items.Count==2&&
@@ -201,7 +221,7 @@ partial class Shell {
         var item=new Media{Id="TestJob",FileName="custom.iso",MaxBytes=4,Hash="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
         var testHome=Path.Combine(dir,"transfer-test");
         await downloadSlots.WaitAsync();await downloadSlots.WaitAsync();
-        mediaFilter="任务";Go(9);
+        ShowMediaJobs();
         QueueMedia(item,source,null,testHome);
         var job=mediaJobs[item.Id];
         QueueMedia(item,source,null,testHome);
@@ -210,7 +230,7 @@ partial class Shell {
         QueueMedia(other,source,null,testHome);
         var duplicate=mediaJobs[other.Id];
         Pass(duplicate.Caption!=null&&duplicate.Caption.Text=="等待下载","queue shown in task view");
-        Go(0);mediaFilter="任务";Go(9);
+        Go(0);ShowMediaJobs();
         Pass(duplicate.Caption!=null&&duplicate.Caption.Text=="等待下载"&&ActiveDownloads==2,"progress rebinds after switching pages");
         CancelMedia(duplicate);await duplicate.Work;
         Pass(!mediaJobs.ContainsKey(other.Id)&&ActiveDownloads==1,"cancel queued job without disturbing neighbor");
@@ -218,7 +238,7 @@ partial class Shell {
         downloadSlots.Release(2);await job.Work;
         Pass(inTray&&!IsVisible&&page==0&&ActiveDownloads==0&&File.Exists(Path.Combine(testHome,"images",item.FileName)),
             "hidden manager completes import without stealing focus or navigation");
-        inTray=false;Show();mediaFilter="任务";Go(9);
+        inTray=false;Show();ShowMediaJobs();
         QueueMedia(other,source,null,testHome);var failed=mediaJobs[other.Id];await failed.Work;
         Pass(!failed.Active&&failed.Status.Contains("失败")&&failed.Caption!=null&&ActiveDownloads==0,"non-modal hash error in tasks");
         QueueMedia(other,source,null,testHome);

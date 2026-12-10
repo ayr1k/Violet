@@ -48,17 +48,33 @@ partial class Shell {
         AndroidAction(name,"",()=>Bridge.Call("android_key",new{name,key},name));
     }
     void Apps(string name){appVm=name;Go(6);}
+    bool HasAndroidCompositor(string name){
+        return Persistent(name)&&ContainsQuery(Vms.Obj(name).S("iso"),"bliss-v16.");
+    }
+    string AndroidDisplayDisk(string name){
+        return !String.IsNullOrEmpty(name)&&Vms.ContainsKey(name)&&HasAndroidCompositor(name)?DiskId(name):"";
+    }
     void Resolution(string name){
         var f=new Form(this,"分辨率与缩放 · "+name);
         var choice=f.Pick("Android 逻辑显示",ResolutionOptions);
-        f.Hint("高清预设会增加显存开销。需要看到完整像素时，请在显示设置中选择原始分辨率。");
+        f.Hint(HasAndroidCompositor(name)?"手动选择预设后，此实例使用原始分辨率传输。选「还原默认」可恢复显示设置。":
+            "此实例通过 RFB 接收物理画面。预设会调整 Android 内的逻辑大小和界面缩放。");
         if(f.ShowDialog()==true)ApplyResolution(name,choice.SelectedIndex);
     }
     static readonly string[] ResolutionOptions={"还原默认","手机 · 720 × 1280","平板 · 1280 × 800","桌面 · 1600 × 900",
         "手机 · 1080 × 1920","桌面 · 1920 × 1080","桌面 · 2560 × 1440","平板 · 2560 × 1600","桌面 · 3840 × 2160  (4K)"};
     void ApplyResolution(string name,int index){
         string preset=new[]{"native","phone","tablet","desktop","phone_fhd","fhd","qhd","tablet_qhd","uhd"}[index];
+        string disk=AndroidDisplayDisk(name);
         AndroidAction(name,"正在调整显示…",()=>Bridge.Call("android_display",new{name,preset},name),r=>{
+            if(disk!=""&&disk==AndroidDisplayDisk(name)){
+                var original=Home.prefs.OriginalResolutionDisks;
+                bool changed;
+                if(preset=="native")changed=original.Remove(disk);
+                else if(original.Contains(disk))changed=false;
+                else{original.Add(disk);changed=true;}
+                if(changed&&Home.preferencesPath!=null)Home.SavePreferences();
+            }
             var owner=HostOf(name);
             if(owner!=null&&owner.page==1&&owner.active==name&&owner.viewer!=null)owner.ReconnectDisplay();
             message.Text="已应用   "+ResolutionOptions[index];

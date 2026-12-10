@@ -3,6 +3,11 @@ using System.IO;
 using System.Diagnostics;
 
 static class RfbHextileCheck {
+    sealed class CountReads:MemoryStream {
+        public int Reads;
+        public CountReads(byte[] input):base(input){}
+        public override int Read(byte[] buffer,int offset,int length){Reads++;return base.Read(buffer,offset,length);}
+    }
     static void Check(bool ok){if(!ok)throw new Exception("Hextile check failed");}
     static void Pixel(byte[] frame,int n,byte first,byte second){
         Check(frame[n]==first&&frame[n+1]==second);
@@ -40,6 +45,15 @@ static class RfbHextileCheck {
             reader.Read(new MemoryStream(new byte[]{1,7}),new byte[2],0,1,1,2);
             throw new Exception("Accepted truncated raw tile");
         }catch(EndOfStreamException){}
+
+        var raw=new byte[2*(1+16*16*4)];
+        raw[0]=raw[raw.Length/2]=1;
+        for(int i=1;i<raw.Length/2;i++){raw[i]=47;raw[i+raw.Length/2]=109;}
+        using(var input=new CountReads(raw)){
+            var frame32=new byte[32*16*4];
+            Check(reader.Read(input,frame32,0,32,16,4)==raw.Length);
+            Check(input.Reads==2&&frame32[63]==47&&frame32[64]==109&&frame32[frame32.Length-1]==109);
+        }
 
         const int width=1280,height=800;
         var solid=new byte[(width/16)*(height/16)+4];

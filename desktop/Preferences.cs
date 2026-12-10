@@ -20,6 +20,7 @@ partial class Shell {
         public bool Light {get;set;}
         public bool Compact {get;set;}
         public bool FullStream {get;set;}
+        public List<string> OriginalResolutionDisks {get;set;}
         public string VioPath {get;set;}
         public string VioDigest {get;set;}
         public string UpdateSource {get;set;}
@@ -29,7 +30,7 @@ partial class Shell {
         public int RecordingRate {get;set;}
         public List<string> Pins {get;set;}
         public List<WindowPin> WindowPins {get;set;}
-        public Preferences(){Toolbar=DefaultToolbar();RecordingRate=12;Pins=new List<string>();}
+        public Preferences(){Toolbar=DefaultToolbar();RecordingRate=12;Pins=new List<string>();OriginalResolutionDisks=new List<string>();}
     }
     Preferences prefs=new Preferences();
     string preferencesPath;
@@ -40,7 +41,10 @@ partial class Shell {
         try{
             if(!File.Exists(path)||new FileInfo(path).Length>1048576)return;
             var data=new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(path));
-            if(data!=null&&data.Pins!=null&&new[]{0,30,60}.Contains(data.Limit))prefs=data;
+            if(data!=null&&data.Pins!=null&&new[]{0,30,60}.Contains(data.Limit)){
+                if(data.OriginalResolutionDisks==null)data.OriginalResolutionDisks=new List<string>();
+                prefs=data;
+            }
         }catch(Exception){message.Text="显示偏好无法读取，已使用默认值。";}
     }
     void SavePreferences(){
@@ -54,12 +58,15 @@ partial class Shell {
     }
     void DisplayOptions(){
         var f=new Form(this,"内嵌显示");
+        string disk=page==1?AndroidDisplayDisk(active):"";
+        bool original=disk!=""&&prefs.OriginalResolutionDisks.Contains(disk);
+        bool wasLight=prefs.Light&&!original;
         var quality=f.Pick("像素格式",new[]{"标准 · 默认 32 位，Android 13 连续显示为 24 位","轻量 · 16 位 RGB565"});
-        quality.SelectedIndex=prefs.Light?1:0;
+        quality.SelectedIndex=wasLight?1:0;
         var stream=f.Pick("Android 13 画面传输",new[]{"均衡 · 长边最高 1280","流畅 · 长边最高 960","原始分辨率 · 最高 4K","兼容 · 按需取帧 / RFB"});
-        int source=prefs.DemandFrames?3:prefs.Compact?1:prefs.FullStream?2:0;
+        int source=original?2:prefs.DemandFrames?3:prefs.Compact?1:prefs.FullStream?2:0;
         stream.SelectedIndex=source;
-        stream.IsEnabled=!prefs.Light;
+        stream.IsEnabled=!wasLight;
         quality.SelectionChanged+=(s,e)=>stream.IsEnabled=quality.SelectedIndex==0;
         var fps=f.Pick("显示帧率上限",new[]{"不限","30 帧 / 秒","60 帧 / 秒"});
         fps.SelectedIndex=Array.IndexOf(new[]{0,30,60},prefs.Limit);
@@ -68,12 +75,15 @@ partial class Shell {
         f.Hint("轻量模式按需回传 16 位画面。切换显示时录制会保留原画幅，按比例居中。高帧率会增加 CPU 和磁盘占用。");
         if(f.ShowDialog()!=true)return;
         bool changed=stream.SelectedIndex!=source
-            ||prefs.Light!=(quality.SelectedIndex==1)||prefs.Limit!=new[]{0,30,60}[fps.SelectedIndex];
+            ||wasLight!=(quality.SelectedIndex==1)||prefs.Limit!=new[]{0,30,60}[fps.SelectedIndex];
         prefs.RecordingRate=new[]{12,24,30}[rate.SelectedIndex];
-        prefs.DemandFrames=stream.SelectedIndex==3;
-        prefs.FullStream=stream.SelectedIndex==2;
-        prefs.Compact=stream.SelectedIndex==1;
-        prefs.Light=quality.SelectedIndex==1;
+        if(!original||stream.SelectedIndex!=2||quality.SelectedIndex==1){
+            if(original)prefs.OriginalResolutionDisks.Remove(disk);
+            prefs.DemandFrames=stream.SelectedIndex==3;
+            prefs.FullStream=stream.SelectedIndex==2;
+            prefs.Compact=stream.SelectedIndex==1;
+            prefs.Light=quality.SelectedIndex==1;
+        }
         prefs.Limit=new[]{0,30,60}[fps.SelectedIndex];
         SavePreferences();
         if(changed)foreach(var w in Hosts.ToArray())if(w.page==1&&w.viewer!=null)w.ReconnectDisplay();

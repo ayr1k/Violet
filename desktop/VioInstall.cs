@@ -97,7 +97,7 @@ partial class Shell {
     void StartVioInstall(){
         if(exiting||exitApproved||vioPending)return;
         if(mediaJobs.Any(kv=>VioDependency(kv.Key)&&kv.Value.Active)){
-            message.Text="请先等待镜像中心的 QEMU 或 Android 13 任务完成。";return;
+            message.Text="请先等待发行版发现中心的 QEMU 或 Android 13 任务完成。";return;
         }
         if(!string.IsNullOrEmpty(prefs.VioPath)&&!Confirm("下载并关联 VioDroid 1.1.8？原程序和数据将保留。"))return;
         var job=new MediaJob();

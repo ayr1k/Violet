@@ -14,6 +14,8 @@ use std::{
 #[derive(Deserialize)]
 struct Item {
     id: String,
+    #[serde(default, rename = "officialOnly")]
+    official_only: bool,
     #[serde(rename = "fileName")]
     file_name: String,
     hash: String,
@@ -49,7 +51,7 @@ impl Item {
 fn item(id: &str) -> Result<Item> {
     serde_json::from_str::<Vec<Item>>(include_str!("catalog.json"))?
         .into_iter()
-        .find(|entry| entry.id == id)
+        .find(|entry| !entry.official_only && entry.id == id)
         .context("unknown catalog entry")
 }
 
@@ -235,6 +237,8 @@ mod tests {
         }
         assert!(item("https://example.org/").is_err());
         assert!(item("../QEMU").is_err());
+        assert!(item("ArchLinux").is_err());
+        assert!(item("ManjaroKDE").is_err());
     }
 
     #[test]

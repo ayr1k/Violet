@@ -3,7 +3,7 @@ from pathlib import Path
 import json,zipfile,hashlib,subprocess
 dist=Path("dist")
 dist.mkdir(exist_ok=True)
-target=dist/"Violet-1.1.2-windows-x64.zip"
+target=dist/"Violet-1.1.3-windows-x64.zip"
 deps=json.loads(subprocess.check_output(['cargo','metadata','--offline','--locked','--filter-platform','x86_64-pc-windows-msvc','--format-version','1']))
 licenses=[]
 for p in deps['packages']:
@@ -21,7 +21,7 @@ with zipfile.ZipFile(skill_buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=9) a
         skill_zip.writestr(source.relative_to(skill.parent).as_posix(), source.read_bytes())
     skill_zip.writestr("run-violet/LICENSE", files["LICENSE"])
 skill_payload = skill_buffer.getvalue()
-(dist / "Violet-1.1.2-run-violet-skill.zip").write_bytes(skill_payload)
+(dist / "Violet-1.1.3-run-violet-skill.zip").write_bytes(skill_payload)
 files["examples/run-violet.zip"] = skill_payload
 files['portable.flag']=b'Violet'
 files['prepare-local.ps1']=Path('scripts/prepare-local.ps1').read_bytes()

@@ -14,6 +14,10 @@ partial class Shell {
     static bool IsAndroidIso(string image){
         return CoverIndex(image,false,false)==0;
     }
+    static bool AlpineVirtMedia(string iso){
+        return iso.Equals("alpine-virt.iso",StringComparison.OrdinalIgnoreCase)||
+            (iso.StartsWith("alpine-virt-",StringComparison.OrdinalIgnoreCase)&&iso.EndsWith(".iso",StringComparison.OrdinalIgnoreCase));
+    }
     bool Alpine(string n){return Vms.Obj(n).S("alpine")=="True";}
     bool LinuxFiles(string n){
         var vm=Vms.Obj(n);
@@ -73,7 +77,7 @@ partial class Shell {
     void Stop(string name){
         bool live=!Persistent(name)&&Vms.Obj(name).S("kind")=="android"&&Vms.Obj(name)["iso"]!=null;
         if(live&&!Confirm("结束 Android Live？此会话中的应用和数据会丢失。"))return;
-        Run("instance_stop",new{name,if_birth=Vms.Obj(name).Obj("run").S("born")},live?"已请求退出。":Alpine(name)?"正在关闭 Alpine。":Persistent(name)?"Android 正在保存数据并关机。":"已请求关机。Alpine Live 无响应时，请登录 root 输入 poweroff。");
+        Run("instance_stop",new{name,if_birth=Vms.Obj(name).Obj("run").S("born")},live?"已请求退出。":Persistent(name)?"Android 正在保存数据并关机。":"已请求关机。");
     }
     string instanceFilter="";
     bool editingInstanceOrder;
@@ -127,7 +131,7 @@ partial class Shell {
             var actions=Pair(start.Space(0,0,6,0),Row(settings.Space(0,0,4,0),menu));
             var specs=T(i.S("cpu")+" 核   ·   "+(Convert.ToDouble(i["memory_mib"])/1024).ToString("0.##")+" GB",15,Muted);
             string os=Alpine(n)?(i.S("nat")=="True"?"Alpine · NAT":"Alpine · 持久化"):Persistent(n)?(Convert.ToBoolean(i["nat"])?"Android · NAT":"Android · 持久化"):android?(i["avd"]==null?"Android Live":"Android AVD"):"Linux";
-            if(!android&&!Alpine(n))os=CoverName(index)+(index==1&&i["iso"]!=null?" Live":"");
+            if(!android&&!Alpine(n))os=CoverName(index)+(BootStage(n)=="live"?" · Live":"");
             if(Persistent(n)&&system.Contains("bliss-v16."))os=i.S("nat")=="True"?"Android 13 · NAT":"Android 13";
             if(i.S("gpu")=="True")os+=" · GPU";
             if(Persistent(n)&&system.Contains("android-x86_64-9."))os=i.S("nat")=="True"?"Android 9 · NAT":"Android 9";
@@ -240,11 +244,13 @@ partial class Shell {
         var vm=Vms.Obj(n);
         bool android=Persistent(n);
         bool virgl=vm.S("gpu")=="True";
-        bool demand=prefs.DemandFrames||compatibility;
-        bool direct=!virgl&&!prefs.Light&&!demand&&android&&vm.S("iso").ToLowerInvariant().Contains("bliss-v16.");
+        var diskId=DiskId(n);
+        bool original=android&&prefs.OriginalResolutionDisks.Contains(diskId);
+        bool light=prefs.Light&&!original;
+        bool demand=(prefs.DemandFrames&&!original)||compatibility;
+        bool direct=!virgl&&!light&&!demand&&HasAndroidCompositor(n);
         var run=vm.Obj("run");
         var birth=run.S("born");
-        var diskId=DiskId(n);
         bool share=ClipboardEnabled(vm,android)&&diskId!=""&&birth!=""&&(android||vm.S("kind")=="linux"&&!Alpine(n));
         Func<string,string> clip=null;
         if(share){
@@ -260,12 +266,12 @@ partial class Shell {
         viewer=new Viewer(image,n,err=>{
             if(image!=screen)return;
             if(allowRetry&&SameDisplay(state))ReconnectDisplay(true,!virgl&&!direct);
-            else if(!demand&&!prefs.Light&&(direct||virgl)&&SameDisplay(state))ReconnectDisplay(true,true);
+            else if(!demand&&!light&&(direct||virgl)&&SameDisplay(state))ReconnectDisplay(true,true);
             else DisplayFailed(err);
-        },prefs.Light,prefs.Limit,label=>{
+        },light,prefs.Limit,label=>{
             metrics.Text=compatibility?"临时兼容模式 · F5 重试    "+label:label;
             if(showPerformance&&viewer!=null&&image==screen)performanceText.Text=viewer.PerformanceText??label;
-        },virgl,demand,prefs.Compact,direct,()=>{
+        },virgl,demand,prefs.Compact&&!original,direct,()=>{
             if(compatibility)metrics.Text="临时兼容模式 · F5 重试";
             if(compatibility&&recording==null)message.Text="连续画面中断，已临时使用"+(virgl?"按需取帧":"RFB")+"。按 F5 重试原模式。";
             image.IsEnabled=!Paused(n);
@@ -273,7 +279,7 @@ partial class Shell {
             if(focus&&IsActive)image.Focus();
         },clip,android,note=>{
             if(image==screen&&recording==null)message.Text=note;
-        },!prefs.FullStream&&run.S("balanced_stream")=="True",!compatibility);
+        },!prefs.FullStream&&!original&&run.S("balanced_stream")=="True",!compatibility);
     }
     void DisplayFailed(string err){
         StopMapping();

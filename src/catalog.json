@@ -5,7 +5,12 @@
     "fileName": "qemu-w64-setup-20260811.exe",
     "length": 206615928,
     "hash": "5bcf9eed634e8575a37b74f445af41a2fe4106da512d0c30c368301d4c105037fdfab40a5287367a28a957624cddebbc8c07e16c88ab6634f554cdf3d16bf543",
-    "url": "https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.exe"
+    "url": "https://qemu.weilnetz.de/w64/2026/qemu-w64-setup-20260811.exe",
+    "category": "环境依赖",
+    "lineage": "虚拟化引擎",
+    "distribution": "QEMU",
+    "version": "11.1.0",
+    "tags": "WHPX 虚拟机 Windows"
   },
   {
     "id": "Android13",
@@ -19,7 +24,12 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 16,
-    "mode": "android"
+    "mode": "android",
+    "category": "Android",
+    "lineage": "Bliss OS 系",
+    "distribution": "Bliss OS",
+    "version": "16.9.7",
+    "tags": "Android 13 平板 VirGL"
   },
   {
     "id": "Android12L",
@@ -34,7 +44,12 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 16,
-    "mode": "android"
+    "mode": "android",
+    "category": "Android",
+    "lineage": "Bliss OS 系",
+    "distribution": "Bliss OS",
+    "version": "15.9.2",
+    "tags": "Android 12L 大屏"
   },
   {
     "id": "Android9",
@@ -48,7 +63,12 @@
     "cpu": 2,
     "memoryMiB": 3072,
     "diskGiB": 16,
-    "mode": "android"
+    "mode": "android",
+    "category": "Android 兼容",
+    "lineage": "Android-x86 系",
+    "distribution": "Android-x86",
+    "version": "9.0-r2",
+    "tags": "Android 9 Pie AOSP APK"
   },
   {
     "id": "Android81",
@@ -63,7 +83,12 @@
     "cpu": 2,
     "memoryMiB": 2048,
     "diskGiB": 8,
-    "mode": "android"
+    "mode": "android",
+    "category": "Android 兼容",
+    "lineage": "Android-x86 系",
+    "distribution": "Android-x86",
+    "version": "8.1-r6",
+    "tags": "Android 8.1 Oreo AOSP APK"
   },
   {
     "id": "UbuntuServer",
@@ -78,7 +103,12 @@
     "cpu": 2,
     "memoryMiB": 3072,
     "diskGiB": 16,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Ubuntu",
+    "version": "24.04.5 LTS",
+    "tags": "Ubuntu Server 长期支持"
   },
   {
     "id": "UbuntuDesktop",
@@ -93,7 +123,12 @@
     "cpu": 4,
     "memoryMiB": 6144,
     "diskGiB": 24,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Ubuntu",
+    "version": "24.04.5.1 LTS",
+    "tags": "Ubuntu Desktop GNOME 长期支持"
   },
   {
     "id": "Xubuntu",
@@ -108,7 +143,12 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 24,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Xubuntu",
+    "version": "24.04.5 LTS",
+    "tags": "Ubuntu Xfce 轻量 长期支持"
   },
   {
     "id": "MintCinnamon",
@@ -123,7 +163,12 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 20,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Linux Mint",
+    "version": "22.3 Cinnamon",
+    "tags": "Ubuntu Cinnamon"
   },
   {
     "id": "MintXfce",
@@ -138,7 +183,12 @@
     "cpu": 2,
     "memoryMiB": 3072,
     "diskGiB": 18,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Linux Mint",
+    "version": "22.3 Xfce",
+    "tags": "Ubuntu Xfce 轻量"
   },
   {
     "id": "MintDebian",
@@ -153,7 +203,12 @@
     "cpu": 4,
     "memoryMiB": 4096,
     "diskGiB": 20,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Linux Mint",
+    "version": "LMDE 7",
+    "tags": "Debian Cinnamon"
   },
   {
     "id": "Fedora",
@@ -167,7 +222,12 @@
     "cpu": 4,
     "memoryMiB": 8192,
     "diskGiB": 32,
-    "mode": "install"
+    "mode": "install",
+    "category": "Linux",
+    "lineage": "RHEL 系",
+    "distribution": "Fedora",
+    "version": "44 Workstation",
+    "tags": "Fedora Red Hat GNOME WHPX"
   },
   {
     "id": "SystemRescue",
@@ -182,7 +242,12 @@
     "cpu": 2,
     "memoryMiB": 2048,
     "diskGiB": 2,
-    "mode": "live"
+    "mode": "live",
+    "category": "Linux 兼容",
+    "lineage": "系统维护",
+    "distribution": "SystemRescue",
+    "version": "13.03",
+    "tags": "Arch Live 救援 维护"
   },
   {
     "id": "Alpine",
@@ -196,6 +261,190 @@
     "cpu": 2,
     "memoryMiB": 1024,
     "diskGiB": 2,
-    "mode": "alpine"
+    "mode": "alpine",
+    "category": "Linux",
+    "lineage": "独立发行版",
+    "distribution": "Alpine Linux",
+    "version": "3.25.0 virt",
+    "tags": "轻量 托管 维护镜像 ext4 AI musl BusyBox"
+  },
+  {
+    "id": "SevenZip",
+    "title": "7-Zip · Windows x64",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://www.7-zip.org/download.html",
+    "purpose": "解包 QEMU",
+    "category": "环境依赖",
+    "lineage": "解包工具",
+    "distribution": "7-Zip",
+    "version": "Windows x64",
+    "tags": "7z 压缩 安装"
+  },
+  {
+    "id": "ArchLinux",
+    "title": "Arch Linux · 当前安装镜像",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://archlinux.org/download/",
+    "purpose": "自定义安装",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Arch 系",
+    "distribution": "Arch Linux",
+    "version": "滚动版",
+    "tags": "pacman rolling x86_64"
+  },
+  {
+    "id": "ManjaroKDE",
+    "title": "Manjaro · KDE Plasma",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://manjaro.org/products/download/x86/",
+    "purpose": "桌面",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Arch 系",
+    "distribution": "Manjaro",
+    "version": "KDE Plasma",
+    "tags": "pacman rolling 滚动 x86_64"
+  },
+  {
+    "id": "ManjaroXfce",
+    "title": "Manjaro · Xfce",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://manjaro.org/products/download/x86/",
+    "purpose": "轻量桌面",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Arch 系",
+    "distribution": "Manjaro",
+    "version": "Xfce",
+    "tags": "pacman rolling 滚动 x86_64"
+  },
+  {
+    "id": "ManjaroGNOME",
+    "title": "Manjaro · GNOME",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://manjaro.org/products/download/x86/",
+    "purpose": "桌面",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Arch 系",
+    "distribution": "Manjaro",
+    "version": "GNOME",
+    "tags": "pacman rolling 滚动 x86_64"
+  },
+  {
+    "id": "DebianStable",
+    "title": "Debian · Stable",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://www.debian.org/distrib/",
+    "purpose": "稳定版",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Debian",
+    "version": "Stable",
+    "tags": "稳定 安装 netinst"
+  },
+  {
+    "id": "DebianTesting",
+    "title": "Debian · Testing",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://www.debian.org/devel/debian-installer/",
+    "purpose": "测试版",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "Debian 系",
+    "distribution": "Debian",
+    "version": "Testing",
+    "tags": "测试 安装 netinst"
+  },
+  {
+    "id": "FedoraKde",
+    "title": "Fedora · KDE Plasma",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://fedoraproject.org/kde/",
+    "purpose": "桌面",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "RHEL 系",
+    "distribution": "Fedora",
+    "version": "KDE Plasma",
+    "tags": "Fedora Red Hat KDE WHPX"
+  },
+  {
+    "id": "RockyLinux",
+    "title": "Rocky Linux · 当前镜像",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://rockylinux.org/download",
+    "purpose": "服务器",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "RHEL 系",
+    "distribution": "Rocky Linux",
+    "version": "当前版本",
+    "tags": "企业 Red Hat RHEL x86_64"
+  },
+  {
+    "id": "OpenSuseLeap",
+    "title": "openSUSE · Leap",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://get.opensuse.org/leap/",
+    "purpose": "定期发布",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "SUSE 系",
+    "distribution": "openSUSE",
+    "version": "Leap",
+    "tags": "RPM zypper x86_64"
+  },
+  {
+    "id": "OpenSuseTumbleweed",
+    "title": "openSUSE · Tumbleweed",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://get.opensuse.org/tumbleweed/",
+    "purpose": "滚动更新",
+    "family": "Linux",
+    "category": "Linux",
+    "lineage": "SUSE 系",
+    "distribution": "openSUSE",
+    "version": "Tumbleweed",
+    "tags": "RPM zypper x86_64"
+  },
+  {
+    "id": "AntiX",
+    "title": "antiX · 当前镜像",
+    "officialOnly": true,
+    "fileName": "",
+    "hash": "",
+    "url": "https://antixlinux.com/download/",
+    "purpose": "低资源桌面",
+    "family": "Linux",
+    "category": "Linux 兼容",
+    "lineage": "轻量与旧硬件",
+    "distribution": "antiX",
+    "version": "当前版本",
+    "tags": "Debian 轻量 旧硬件 BIOS x86_64"
   }
 ]

@@ -120,9 +120,9 @@ partial class Shell {
             await refresh();
             try{
                 var info=await Task.Run(()=>Bridge.Call("ai_capabilities",home:home));
-                if(!closed)health.Text=info.S("ready")=="True"?"WHP、QEMU 与 Alpine 已就绪。":
-                    info.S("engine_ready")=="True"&&info.S("whp")=="True"?"QEMU 已就绪。首次 AI 任务可按连接配置下载 Alpine。":
-                    "在镜像中心准备 QEMU 和 Alpine，确认 WHP 已启用。";
+                if(!closed)health.Text=info.S("ready")=="True"?"虚拟化引擎和任务运行环境已就绪。":
+                    info.S("engine_ready")=="True"&&info.S("whp")=="True"?"QEMU 已就绪。首次任务可按配置准备离线运行环境。":
+                    "请启用 WHP，并在「发行版发现中心 → 环境依赖」准备 QEMU 和托管维护镜像。";
             }catch(Exception ex){if(!closed)health.Text=ex.Message;}
         };
         aiTaskWindow=dialog;

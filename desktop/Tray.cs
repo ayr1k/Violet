@@ -43,7 +43,7 @@ partial class Shell {
         }
         if(group.MenuItems.Count==0)group.MenuItems.Add("暂无实例").Enabled=false;
         items.Add("下载任务"+(ActiveDownloads>0?"  ·  "+ActiveDownloads:""),(s,e)=>{
-            RestoreManager();if(state!=null&&!exiting){mediaFilter="任务";Go(9);}
+            RestoreManager();if(state!=null&&!exiting)ShowMediaJobs();
         });
         items.Add("AI 任务",(s,e)=>{RestoreManager();AiTasks();});
         items.Add("设置",(s,e)=>OpenFromTray(null));

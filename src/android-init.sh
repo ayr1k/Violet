@@ -19,7 +19,26 @@ mount_data() {
     fi
     mount -t ext4 -o noatime /dev/sda data || violet_fail "data mount failed; refusing to reformat"
     chown 1000:1000 data
-    /system/bin/resize2fs /dev/sda >/dev/ttyS0 2>&1 || echo 'Violet: resize unavailable' >/dev/ttyS0
+    # Existing disks only need a filesystem resize after the virtual disk grows.
+    size_file=data/.violet-data-sectors
+    sectors=$(cat /sys/class/block/sda/size 2>/dev/null)
+    resized=
+    if [ -f "$size_file" ] && [ ! -L "$size_file" ]; then
+        resized=$(busybox head -c 32 "$size_file" 2>/dev/null)
+    fi
+    if [ "$first_boot" = 1 ] || [ -z "$sectors" ] || [ "$sectors" != "$resized" ]; then
+        if /system/bin/resize2fs /dev/sda >/dev/ttyS0 2>&1; then
+            case "$sectors" in
+                ''|*[!0-9]*) ;;
+                *) if marker=$(busybox mktemp data/.violet-data-sectors.XXXXXX); then
+                    (printf '%s\n' "$sectors" > "$marker" && busybox mv -fT "$marker" "$size_file") ||
+                        busybox rm -f "$marker"
+                fi ;;
+            esac
+        else
+            echo 'Violet: resize unavailable' >/dev/ttyS0
+        fi
+    fi
     for p in /sys/class/virtio-ports/vport*p*; do
         case "$(cat "$p/name")" in
             violet) port="/dev/$(basename "$p")" ;;
@@ -103,25 +122,34 @@ frames() {
             case "$op" in
             compact) size=960x600 ;;
             adaptive|smooth|balanced)
-                # Query only when the viewer opens. Use the rotated logical viewport
-                # where available, with wm as a fallback on older Android builds.
-                bounds=$(dumpsys input </dev/null 2>/dev/null | sed -n 's/.*Viewport INTERNAL: displayId=0,.*logicalFrame=\[0, 0, \([0-9]*\), \([0-9]*\)\].*/\1x\2/p' | head -1)
-                [ -n "$bounds" ] || bounds=$(wm size </dev/null 2>/dev/null | tail -1 | sed 's/.*: //')
+                # wm can acknowledge a preset before the input viewport catches up.
+                # Accept the matching orientation before negotiating the new stream.
+                desired=$(wm size </dev/null 2>/dev/null | tail -1 | sed 's/.*: //')
+                rotated="${desired#*x}x${desired%x*}"
+                for attempt in 1 2 3 4 5 6 7 8 9 10; do
+                    bounds=$(dumpsys input </dev/null 2>/dev/null | sed -n 's/.*Viewport INTERNAL: displayId=0,.*logicalFrame=\[0, 0, \([0-9]*\), \([0-9]*\)\].*/\1x\2/p' | head -1)
+                    [ -z "$desired" ] || [ "$bounds" = "$desired" ] || [ "$bounds" = "$rotated" ] && break
+                    [ -n "$bounds" ] || break
+                    sleep 0.1
+                done
+                if [ -n "$desired" ] && [ "$bounds" != "$desired" ] && [ "$bounds" != "$rotated" ]; then
+                    bounds=$desired
+                fi
                 case "$bounds" in
                     1920x1080|2560x1440|3840x2160) size=$bounds; small=960x540 ;;
                     1080x1920|1440x2560|2160x3840) size=$bounds; small=540x960 ;;
                     2560x1600) size=$bounds; small=960x600 ;;
                     1600x2560) size=$bounds; small=600x960 ;;
-                    720x1280|900x1600) size=720x1280; small=540x960 ;;
-                    1600x900|1280x720) size=1280x720; small=960x540 ;;
+                    720x1280|900x1600) size=$bounds; small=540x960 ;;
+                    1600x900|1280x720) size=$bounds; small=960x540 ;;
                     800x1280) size=800x1280; small=600x960 ;;
                     *) size=1280x800; small=960x600 ;;
                 esac
                 [ "$op" = smooth ] && size=$small
                 if [ "$op" = balanced ]; then
                     case "$size" in
-                        1920x1080|2560x1440|3840x2160) size=1280x720 ;;
-                        1080x1920|1440x2560|2160x3840) size=720x1280 ;;
+                        1600x900|1920x1080|2560x1440|3840x2160) size=1280x720 ;;
+                        900x1600|1080x1920|1440x2560|2160x3840) size=720x1280 ;;
                         2560x1600) size=1280x800 ;;
                         1600x2560) size=800x1280 ;;
                     esac

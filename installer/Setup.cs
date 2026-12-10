@@ -12,8 +12,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-[assembly:AssemblyVersion("1.1.2.0")]
-[assembly:AssemblyInformationalVersion("1.1.2")]
+[assembly:AssemblyVersion("1.1.3.0")]
+[assembly:AssemblyInformationalVersion("1.1.3")]
 
 static class Setup {
     static string Hash(string path){
@@ -168,7 +168,7 @@ static class Setup {
     }
     static int Interactive(){
         Application.EnableVisualStyles();
-        var form=new Form{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text="Violet   ·   1.1.2",ClientSize=new Size(554,264),Font=new Font("Microsoft YaHei UI",10),
+        var form=new Form{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text="Violet   ·   1.1.3",ClientSize=new Size(554,264),Font=new Font("Microsoft YaHei UI",10),
             BackColor=Color.FromArgb(249,247,255),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false};
         var path=new TextBox{Left=24,Top=105,Width=418,Text=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Violet")};
         var pick=new Button{Text="浏览…",Left=450,Top=102,Width=80,Height=32};
@@ -204,7 +204,7 @@ static class Setup {
                 form.UseWaitCursor=false;
                 if(erase)MessageBox.Show(form,"程序已卸载，用户数据已保留。","Violet");
                 else using(var done=Completion(form.Icon)){
-                    form.Text="Violet   ·   1.1.2";
+                    form.Text="Violet   ·   1.1.3";
                     if(done.ShowDialog(form)==DialogResult.OK){
                         try{Process.Start(new ProcessStartInfo(Path.Combine(root,"VioletDesktop.exe")){WorkingDirectory=root,UseShellExecute=false});}
                         catch(Exception e){MessageBox.Show(form,"已安装，但未能打开 Violet。请从安装目录启动。\n"+e.Message);}
@@ -214,7 +214,7 @@ static class Setup {
             }catch(Exception ex){MessageBox.Show(ex.Message,"Violet");}finally{
                 working=false;
                 if(!form.IsDisposed){
-                    form.UseWaitCursor=false;form.Text="Violet   ·   1.1.2";
+                    form.UseWaitCursor=false;form.Text="Violet   ·   1.1.3";
                     path.Enabled=pick.Enabled=shortcut.Enabled=install.Enabled=remove.Enabled=true;
                 }
             }

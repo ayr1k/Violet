@@ -12,8 +12,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:AssemblyVersion("1.1.2.0")]
-[assembly:AssemblyInformationalVersion("1.1.2")]
+[assembly:AssemblyVersion("1.1.3.0")]
+[assembly:AssemblyInformationalVersion("1.1.3")]
 partial class Shell:Window {
     const string Purple="#663BE6", Ink="#201D33", Muted="#706D84", Soft="#F0ECFF", White="#FFFFFF";
     static Brush B(string s){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(s);b.Freeze();return b;}
@@ -257,7 +257,7 @@ partial class Shell:Window {
         nav.Children.Add(NavButton("VioDroid","\uE8EA",11));
         nav.Children.Add(T("资源",12,Muted,true).Space(14,10,0,5));
         nav.Children.Add(NavButton("虚拟磁盘","\uEDA2",2));
-        nav.Children.Add(NavButton("镜像中心","\uE896",9));
+        nav.Children.Add(NavButton("发现中心","\uE896",9));
         nav.Children.Add(NavButton("快照","\uE81C",4));
         nav.Children.Add(T("工具",12,Muted,true).Space(14,10,0,5));
         nav.Children.Add(NavButton("资源监控","\uE9D9",8));
@@ -300,7 +300,7 @@ partial class Shell:Window {
     }
     void Error(Exception e){if(check)throw new Exception("UI validation failed",e);MessageBox.Show(this,e.Message,"Violet",MessageBoxButton.OK,MessageBoxImage.Warning);}
     async void Run(string op,object args,string note,int next=-1,string startName=null){
-        if(busy||Home.exiting||Hosts.Any(w=>w!=this&&w.busy)){message.Text="正在刷新，请稍后重试。";return;}busy=true;message.Text=op=="volume_create"&&((Map)args).ContainsKey("ext4_iso")?"正在初始化新的 ext4 磁盘…":op=="instance_create"&&((Map)args).ContainsKey("profile")?"正在离线安装 Alpine，请稍候…":"正在处理…";pane.IsEnabled=false;
+        if(busy||Home.exiting||Hosts.Any(w=>w!=this&&w.busy)){message.Text="正在刷新，请稍后重试。";return;}busy=true;message.Text=op=="volume_create"&&((Map)args).ContainsKey("ext4_iso")?"正在初始化新的 ext4 磁盘…":op=="instance_create"&&((Map)args).ContainsKey("profile")?"正在准备托管 Linux，请稍候…":"正在处理…";pane.IsEnabled=false;
         try{
             var result=await Task.Run(()=>Bridge.Call(op,args));
             state=await Task.Run(()=>Bridge.Call("inventory"));
@@ -324,7 +324,7 @@ partial class Shell:Window {
         try{Process.Start(new ProcessStartInfo(Path.Combine(RootPath,dir)){UseShellExecute=true});}catch(Exception e){Error(e);}
     }
     FrameworkElement Settings(){
-        var v=Col(Heading("设置",T("Violet   1.1.2",14,Muted)));
+        var v=Col(Heading("设置",T("Violet   1.1.3",14,Muted)));
         var close=new ComboBox{ItemsSource=new[]{"最小化到系统托盘","退出 Violet"},SelectedIndex=prefs.ExitOnClose?1:0,Width=202,VerticalAlignment=VerticalAlignment.Center};
         close.SelectionChanged+=(s,e)=>{prefs.ExitOnClose=close.SelectedIndex==1;SavePreferences();};
         v.Children.Add(T("窗口与操作",17,Ink,true).Space(0,0,0,10));

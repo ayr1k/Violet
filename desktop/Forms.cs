@@ -38,7 +38,7 @@ partial class Shell {
     IEnumerable<string> Images(){return (state.Items("images")).Cast<string>();}
     void AdvancedCreate(){
         var f=new Form(this,"新建实例");var name=f.Field("名称 · 英文字母、数字、短横线或下划线");
-        var type=f.Pick("系统",new[]{"Android · 持久化","Linux","Android AVD","Android Live","Alpine Linux · 自动安装"});
+        var type=f.Pick("系统",new[]{"Android · 持久化","Linux","Android AVD","Android Live","托管 Linux · Alpine virt"});
         var media=f.Pick("镜像文件或 AVD 名称",Images(),true);
         var sourceMode=Choice(new[]{"安装到系统盘","Live · 每次从 ISO 启动"},0);
         var modeField=SettingField("镜像用途",sourceMode).Space(0,12,0,0);f.Add(modeField);
@@ -49,7 +49,8 @@ partial class Shell {
             modeField.Visibility=type.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
             size.IsEnabled=linux||type.SelectedIndex==0;size.Text=type.SelectedIndex==4?"2":linux?"8":"16";
             media.Text="";media.ItemsSource=avd?(state.Obj("host").Items("avds")).Cast<string>().ToArray():
-                Images().Where(n=>type.SelectedIndex==4?n.ToLowerInvariant().Contains("alpine-virt"):IsAndroidIso(n)==!linux).OrderByDescending(n=>!linux&&n.ToLowerInvariant().Contains("bliss-v16.")).Concat(Images()).Distinct().ToArray();
+                Images().Where(n=>type.SelectedIndex==4?AlpineVirtMedia(n):IsAndroidIso(n)==!linux)
+                    .OrderByDescending(n=>!linux&&ContainsQuery(n,"bliss-v16.")).ToArray();
             media.SelectedIndex=0;
             if(media.Text!=""&&!avd&&IsAndroidIso(media.Text)==linux){media.SelectedIndex=-1;media.Text="";}
         };
@@ -61,7 +62,7 @@ partial class Shell {
             if(ram.Text=="3072"||ram.Text=="4096")ram.Text=modern?"4096":"3072";
         }};
         type.SelectionChanged+=(s,e)=>change();change();
-        f.Hint("Android 预设镜像见镜像中心。Live 关机重置。Linux 系统盘按预计大小的 1.5 倍创建。Alpine 自动安装使用 virt 镜像，保留此 ISO 供后续启动。");
+        f.Hint("可在发行版发现中心选用推荐镜像。这里也可以直接输入已导入的 ISO 文件名。托管 Linux 需要 Alpine virt 镜像。");
         if(f.ShowDialog()!=true)return;
         try{
             bool linux=type.SelectedIndex==1||type.SelectedIndex==4;
@@ -117,9 +118,9 @@ partial class Shell {
     void CreateDisk(){
         var f=new Form(this,"新建磁盘");var id=f.Field("磁盘名称");
         var kind=f.Pick("类型",new[]{"数据盘","共享盘"});var size=f.Field("虚拟容量 · GiB","32");
-        var images=Images().Where(n=>n.ToLowerInvariant().Contains("alpine-virt")).ToArray();
+        var images=Images().Where(AlpineVirtMedia).ToArray();
         var format=f.Pick("文件系统",new[]{"空白磁盘"}.Concat(images.Select(n=>"ext4 · "+n)));
-        f.Hint("ext4 由离线 Alpine 初始化，挂载给托管 Alpine 后自动出现在 /mnt/violet/<磁盘名>。共享盘允许多台只读，写入必须独占。");
+        f.Hint("ext4 使用独立的离线维护镜像初始化。托管 Linux 会自动挂载到 /mnt/violet/<磁盘名>。共享盘的写入必须独占。");
         if(f.ShowDialog()!=true)return;
         try{int n=Positive(size);disk=id.Text.Trim().ToLowerInvariant();var args=new Map{{"volume",disk},{"kind",kind.SelectedIndex==0?"data":"shared"},{"size_gib",n}};
             if(format.SelectedIndex>0)args.Add("ext4_iso",images[format.SelectedIndex-1]);
@@ -133,14 +134,14 @@ partial class Shell {
         if(links.Count>0&&(d.S("kind")!="shared"||links.Values.Contains("rw"))){MessageBox.Show(this,"磁盘已被独占，请先卸载。","Violet");return;}
         var f=new Form(this,"挂载 · "+volume);var name=f.Pick("目标实例",names);
         var mode=f.Pick("权限",links.Count>0?new[]{"只读"}:d.S("kind")=="shared"?new[]{"只读","读写"}:new[]{"读写","只读"});
-        f.Hint(d.S("ext4")=="True"?"托管 Alpine 启动时自动挂载到 /mnt/violet/"+volume+"。其他系统请手动挂载 ext4。":"首次使用空白磁盘，请在客户机中完成分区和格式化。");
+        f.Hint(d.S("ext4")=="True"?"托管 Linux 启动时自动挂载到 /mnt/violet/"+volume+"。其他系统请手动挂载 ext4。":"首次使用空白磁盘，请在客户机中完成分区和格式化。");
         if(f.ShowDialog()==true)Run("volume_attach",new{volume,name=name.Text,mode=mode.Text=="只读"?"ro":"rw"},"已挂载，下一次启动时生效");
     }
     void Grow(string volume){
         var f=new Form(this,"扩容 · "+volume);var size=f.Field("新的总容量 · GiB",Vols.Obj(volume).S("size_gib"));
         bool android=Vols.Obj(volume).S("kind")=="android";
         bool auto=android||(Vols.Obj(volume).S("kind")=="system"&&Vols.Obj(volume).Obj("attachments").Keys.Any(Alpine));
-        f.Hint(Vols.Obj(volume).S("ext4")=="True"?"下次以读写模式挂载到托管 Alpine 时会自动扩展 ext4。":auto?"请先关机。下次启动时自动扩展文件系统。"+(android?"Android 最大 512 GiB。":""):"请先停止所有关联实例。仅支持扩容，完成后需要在客户机内扩展分区和文件系统。");
+        f.Hint(Vols.Obj(volume).S("ext4")=="True"?"下次以读写模式挂载到托管 Linux 时会自动扩展 ext4。":auto?"请先关机。下次启动时自动扩展文件系统。"+(android?"Android 最大 512 GiB。":""):"请先停止所有关联实例。仅支持扩容，完成后需要在客户机内扩展分区和文件系统。");
         if(f.ShowDialog()!=true)return;
         try{Run("volume_grow",new{volume,size_gib=Positive(size)},auto?"已扩容，下次启动后生效。":"已扩容。请在客户机内扩展分区和文件系统。");}
         catch(Exception e){Error(e);}

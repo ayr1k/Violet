@@ -4,7 +4,18 @@
 
 Violet 是一个中文桌面虚拟机管理器。它使用 Rust、WPF、QEMU 和 Windows 虚拟机监控程序平台，支持在多个窗口中运行 Android、Linux，管理磁盘和快照，以及通过 VioDroid 打开独立的 Android 应用窗口。
 
-[获取安装包、便携包和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.1.2) · [开源许可](LICENSE)
+[获取安装包、便携包和 SHA-256](https://github.com/ayr1k/Violet/releases/tag/v1.1.3) · [开源许可](LICENSE)
+
+## 1.1.3 · 浏览发行版
+
+从侧栏打开「发现中心」。选择大类，再依次展开家族和发行版。例如「Linux → Arch 系 → Manjaro」会列出 KDE Plasma、Xfce 和 GNOME。
+
+- 「全部发行版」提供跨家族的发行版索引。输入「Arch 系 Plasma」可直接匹配版本，清空搜索可回到刚才浏览的层级。
+- 可按大类筛选，也可只显示已就绪、可应用内下载或提供官网入口的条目。排序支持目录顺序、名称、版本号和大小。
+- 应用内下载和导入使用目录中的固定摘要。官网条目会在浏览器打开原项目。下载外部 ISO 后，将文件放入本地镜像目录，按 F5 刷新，再通过「新建实例 → 高级创建」选择它。
+- 「环境依赖」提供 QEMU、7-Zip、硬件自检和托管维护镜像的入口。托管 Linux、离线维护和 AI 私有任务仍使用 Alpine virt，普通 Linux 继续使用各自的安装器。
+
+Bliss OS 16 的「分辨率与缩放」预设会对当前实例启用原始分辨率传输。选「还原默认」可恢复 Android 默认分辨率，并重新使用「显示设置」中的传输模式。Android 9 通过 RFB 传输物理画面，仍可使用客体的逻辑分辨率和缩放预设。
 
 ## 1.1.2 · Fedora 快速兼容与 Linux 桌面集成
 
@@ -390,7 +401,7 @@ $b = .\violet.exe backup_create --name android13 | ConvertFrom-Json
 
 ### 安装 run-violet Skill
 
-1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.2/Violet-1.1.2-run-violet-skill.zip)。
+1. 解压安装目录或便携包中的 `examples/run-violet.zip`，也可以下载 [独立 Skill 包](https://github.com/ayr1k/Violet/releases/download/v1.1.3/Violet-1.1.3-run-violet-skill.zip)。
 2. 将整个 `run-violet` 目录放进本机 Codex 的个人技能目录。Windows 默认位置为 `%USERPROFILE%\.codex\skills`。保留其中的 `agents` 和 `references`。
 3. 按上节注册 Violet MCP。在 Codex 里输入「`$run-violet`，打开 Violet 功能菜单，列出当前会话可直接调用的操作」。Skill 会按当前连接选择操作，并在执行前核对实例和任务范围。
 

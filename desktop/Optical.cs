@@ -142,7 +142,7 @@ partial class Shell {
         var f=new Form(this,"系统安装完成了吗？","完成安装并弹出镜像","稍后",false){Width=495};
         f.Add(T(n,20,Ink,true).Space(0,6,0,6));
         f.Add(Box(Col(T("当前光盘",12,Muted),T(Vms.Obj(n).S("iso"),14,Purple,true).Space(0,4,0,0)),Soft,12,14));
-        f.Hint("系统盘已有引导记录。若安装向导已经完成，请弹出镜像。下次将从系统盘启动，原始 ISO 会保留在镜像中心。");
+        f.Hint("系统盘已有引导记录。若安装向导已经完成，请弹出镜像。下次将从系统盘启动，原始 ISO 会保留在发行版发现中心。");
         f.Hint("安装尚未结束时，选择继续安装。若只想试用系统，可改为每次从光盘启动。");
         f.Add(Row(Btn("继续安装",()=>{action="continue";f.DialogResult=true;}),
             Btn("始终从此镜像启动",()=>{action="live";f.DialogResult=true;}).Space(8,0,0,0)).Space(0,16,0,0));
@@ -186,12 +186,12 @@ partial class Shell {
         action.SelectionChanged+=(s,e)=>redraw();redraw();
         if(current==""&&previous!="")f.Hint("上次使用的镜像  ·  "+previous);
         f.Hint(live?"客户机提示移除安装介质时，弹出镜像并回到画面按 Enter。被占用的光盘不会强制弹出。":
-            "系统盘无法启动时，可重新挂载原安装镜像进入修复环境。若列表中没有需要的文件，请先在镜像中心导入。");
+            "系统盘无法启动时，可重新挂载原安装镜像进入修复环境。若列表中没有需要的文件，请先在发行版发现中心导入。");
         var args=OpticalArgs(n,"status");
         collect=()=>{
             var op=ids[action.SelectedIndex];args["operation"]=op;
             if(op=="mount"){
-                if(media.SelectedIndex<0)throw new InvalidOperationException("请选择要挂载的 ISO。若列表中没有该文件，请先到镜像中心导入。");
+                if(media.SelectedIndex<0)throw new InvalidOperationException("请选择要挂载的 ISO。若列表中没有该文件，请先到发行版发现中心导入。");
                 args["iso"]=choices[media.SelectedIndex];
                 if(!live)args["next_boot"]="cdrom";
             }

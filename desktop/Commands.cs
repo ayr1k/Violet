@@ -26,7 +26,7 @@ partial class Shell {
         var vm=Vms.Obj(n);
         if(Paused(n))return false;
         if(Running(n))return (Alpine(n)&&vm.Obj("run")["monitor"]!=null)||Persistent(n)||vm["avd"]!=null||vm.Obj("run")["ssh"]!=null;
-        return Alpine(n)||vm.S("kind")=="linux"&&vm.S("iso").IndexOf("alpine",StringComparison.OrdinalIgnoreCase)>=0;
+        return Alpine(n)||vm.S("kind")=="linux"&&AlpineVirtMedia(vm.S("iso"));
     }
     void OpenCommands(string n){jobName=n;Go(5);}
     static TextBox Editor(string value,bool output){
@@ -53,10 +53,10 @@ partial class Shell {
         actionsTop.Children.Add(list.Space(8,0,0,0));
         var head=Heading("命令台",actionsTop);
         bool batch=jobName!=null&&Vms.ContainsKey(jobName)&&Vms.Obj(jobName).S("kind")=="linux"&&(!Running(jobName)||Vms.Obj(jobName).Obj("run")["monitor"]==null);
-        string note=jobName==null?"启动持久化 Android，或选择已关机并挂载 Alpine virt 镜像的实例。":
-            batch&&Alpine(jobName)?"从专属系统盘离线启动 Alpine，以 root 执行后自动关机。根目录中的文件会保留。":
-            batch?"离线启动 Alpine，以 root 执行后自动关机。对已挂载可写磁盘的更改会保留。":
-            Alpine(jobName)?"正在运行的 Alpine · 以 root 执行。文件收发目录 /root/Violet，自动挂载目录 /mnt/violet。":
+        string note=jobName==null?"选择支持命令通道的运行中实例，或选择支持离线任务的托管 Linux。":
+            batch&&Alpine(jobName)?"从托管系统盘离线启动，以 root 执行后自动关机。文件保存在实例磁盘上。":
+            batch?"从 Alpine virt 镜像离线启动，以 root 执行后自动关机。可写磁盘上的更改会保留。":
+            Alpine(jobName)?"托管 Linux · 以 root 执行。文件收发目录 /root/Violet，自动挂载目录 /mnt/violet。":
             "在运行中的客户机内执行。每次使用独立 Shell，超时 60 秒。";
         if(batch&&jobFileOwner==jobName&&jobFile!=null)note+="   ·   输入文件 "+jobFile;
         var hint=T(note,14,Muted);hint.TextWrapping=TextWrapping.Wrap;
@@ -65,7 +65,7 @@ partial class Shell {
         var output=Editor(jobOutput,true);
         var run=Btn(jobBusy?"运行中…":"执行命令",()=>ExecuteJob(jobName,jobInput,batch),"\uE768",true);
         run.IsEnabled=jobName!=null&&!jobBusy;
-        var example=Btn("填入示例",()=>input.Text=batch?"cat /etc/alpine-release\nuname -m\nls /dev/vd*":Persistent(jobName)?"getprop ro.build.version.release\nwm size\ndf -h /data":"uname -a\nid");
+        var example=Btn("填入示例",()=>input.Text=batch?"uname -m\ncat /etc/os-release\ndf -h":Persistent(jobName)?"getprop ro.build.version.release\nwm size\ndf -h /data":"uname -a\nid");
         example.IsEnabled=run.IsEnabled;
         var status=T(jobStatus,14,Muted);status.ToolTip=jobStatus;
         var actions=Pair(status,Row(example.Space(0,0,8,0),run)).Space(0,10,0,10);

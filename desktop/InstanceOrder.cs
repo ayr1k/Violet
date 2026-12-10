@@ -41,7 +41,7 @@ partial class Shell {
 
     List<string> OrderedInstances(){
         var defaults=Vms.Keys.OrderByDescending(n=>Vms.Obj(n).S("kind")=="android")
-            .ThenByDescending(n=>ContainsQuery(Vms.Obj(n).S("iso"),"bliss-v16.")||Alpine(n)).ThenBy(n=>n);
+            .ThenByDescending(n=>ContainsQuery(Vms.Obj(n).S("iso"),"bliss-v16.")).ThenBy(n=>n);
         return (prefs.InstanceOrder??Enumerable.Empty<string>()).Where(n=>n!=null&&Vms.ContainsKey(n))
             .Concat(defaults).Distinct(StringComparer.Ordinal).ToList();
     }
